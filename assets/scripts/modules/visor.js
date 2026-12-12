@@ -6,10 +6,13 @@ const API_VERSION = DICOL_CONFIG.visorApiVersion || "1.5";
 const UPRA_ROOT = "https://geoservicios.upra.gov.co/arcgis/rest/services/referencia_geografica/referencia_geografica/MapServer";
 const DEPT_LAYER = UPRA_ROOT + "/7";
 const MUNI_LAYER = UPRA_ROOT + "/8";
+const ALLY_ICON_URL = "assets/images/visor/aliado-pin.svg";
 const INITIAL_POINTS = [{"id":"UBI-0003","ally":"SERVIINOVA","name":"SERVIINOVA","dept":"Valle del Cauca","muni":"Tuluá","code":"76834","x":-76.187433,"y":4.076361,"status":"CONFIRMADA"},{"id":"UBI-0004","ally":"AGROETEK","name":"AGROETEK – sede Cartago","dept":"Valle del Cauca","muni":"Cartago","code":"76147","x":-75.91541582446219,"y":4.745597804742245,"status":"CONFIRMADA"},{"id":"UBI-0005","ally":"DRONMAG","name":"DRONMAG","dept":"Antioquia","muni":"Puerto Berrío","code":"05579","x":-74.400914,"y":6.489244,"status":"CONFIRMADA"},{"id":"UBI-0006","ally":"SIATC","name":"SIATC – Yopal","dept":"Casanare","muni":"Yopal","code":"85001","x":-72.40819021942332,"y":5.331208613490684,"status":"CONFIRMADA"},{"id":"UBI-0007","ally":"DRONES PIEDEMONTE","name":"DRONES PIEDEMONTE","dept":"Casanare","muni":"Pore","code":"85263","x":-71.998939,"y":5.72997,"status":"CONFIRMADA"},{"id":"UBI-0008","ally":"ADN AGRICULTURA","name":"ADN AGRICULTURA","dept":"Meta","muni":"Villavicencio","code":"50001","x":-73.66457831099598,"y":4.092875393566258,"status":"CONFIRMADA"},{"id":"UBI-0009","ally":"ACRE","name":"ACRE","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"CONFIRMADA"},{"id":"UBI-0010","ally":"AGROPECUARIA AGROUNION","name":"AGROPECUARIA AGROUNION","dept":"Magdalena","muni":"Plato","code":"47555","x":-74.785216,"y":9.788866,"status":"CONFIRMADA"},{"id":"UBI-0011","ally":"DRONTEC","name":"DRONTEC","dept":"Santander","muni":"San Gil","code":"68679","x":-73.12718,"y":6.541716,"status":"CONFIRMADA"},{"id":"UBI-0013","ally":"ROYAL CONDOR","name":"ROYAL CONDOR","dept":"Meta","muni":"Puerto López","code":"50573","x":-72.961828,"y":4.084466,"status":"CONFIRMADA"},{"id":"UBI-0014","ally":"SAF","name":"SAF","dept":"Meta","muni":"Granada","code":"50313","x":-73.706646,"y":3.546646,"status":"CONFIRMADA"},{"id":"UBI-0019","ally":"SIATC","name":"SIATC – Granada","dept":"Meta","muni":"Granada","code":"50313","x":-73.706619,"y":3.546596,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0020","ally":"SIATC","name":"SIATC – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.86886876737726,"y":8.769432337946958,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0025","ally":"MAPAGRO","name":"MAPAGRO – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.868702,"y":8.769599,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0033","ally":"ACRE","name":"ACRE Colombia – Bogotá","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"}];
 
 const $ = (selector) => document.querySelector(selector);
-let map, territoryLayer;
+let map, territoryLayer, partnerMarkerLayer, allyMarkerIcon;
+let activeCoverageCodes = new Set();
+let activeTerritoryLevel = "department";
 let departments = [];
 let municipalities = [];
 let appData = {partners:[],partnerLocations:[],salesDetails:[],territorialActivities:[],territorialPending:[]};
@@ -48,42 +51,136 @@ function selectedPartnerName(id) {
   return appData.partners.find(p=>p.id===id)?.nombre ||
     mapPoints.find(p=>p.partnerId===id || p.ally===id)?.ally || "";
 }
+function normalizeText(value) {
+  return clean(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toUpperCase().trim();
+}
+function normalizeDivipola(value) {
+  const digits=clean(value).replace(/\\D/g,"");
+  if(digits.length===1) return digits.padStart(2,"0");
+  if(digits.length===4) return digits.padStart(5,"0");
+  return digits;
+}
+function territoryInfo(row) {
+  const rawCode=row.codigo_divipola || row.divipola || row.cod_dane_mpio || row.codgeo || row.code || "";
+  const code=normalizeDivipola(rawCode);
+  const deptName=row.departamento || row.dept || row.nombre_departamento || "";
+  const muniName=row.municipio || row.muni || "";
+  let deptCode=code.length===5?code.slice(0,2):(code.length===2?code:"");
+  let muniCode=code.length===5?code:"";
+  if(!deptCode && deptName) {
+    deptCode=departments.find(d=>normalizeText(d.name)===normalizeText(deptName))?.code || "";
+  }
+  if(!muniCode && muniName) {
+    const matches=municipalities.filter(m=>
+      (!deptCode || m.dept===deptCode) && normalizeText(m.muni)===normalizeText(muniName)
+    );
+    if(matches.length===1) {
+      muniCode=matches[0].code;
+      if(!deptCode) deptCode=matches[0].dept;
+    }
+  }
+  return {deptCode,muniCode};
+}
 function matchGeo(row,f) {
-  const code=clean(row.codigo_divipola || row.divipola || row.code);
-  const dept=clean(row.departamento || row.dept);
-  const muni=clean(row.municipio || row.muni);
-  return (!f.dept || code.startsWith(f.dept) || dept===selectedDepartmentName(f.dept)) &&
-    (!f.muni || code===f.muni || muni===selectedMunicipalityName(f.muni));
+  const info=territoryInfo(row);
+  return (!f.dept || info.deptCode===f.dept) &&
+    (!f.muni || info.muniCode===f.muni);
 }
 function matchPartner(row,f) {
   return !f.partner || clean(row.aliado_id || row.partnerId)===f.partner ||
-    clean(row.aliado || row.nombre || row.ally)===selectedPartnerName(f.partner);
+    normalizeText(row.aliado || row.nombre || row.ally)===normalizeText(selectedPartnerName(f.partner));
 }
 function matchPeriod(row,f,dateField) {
   const period=periodOf(row,dateField);
-  if (f.year && !period.startsWith(f.year)) return false;
-  if (f.quarter && !period.endsWith(f.quarter)) return false;
+  if(f.year && !period.startsWith(f.year)) return false;
+  if(f.quarter && !period.endsWith(f.quarter)) return false;
   return true;
+}
+function filteredLocationRows() {
+  const f=currentFilters();
+  const rows=apiReady
+    ? (appData.partnerLocations||[]).filter(r=>bool(r.visible_en_mapa))
+    : INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
+  return rows.filter(r=>matchGeo(r,f)&&matchPartner(r,f));
 }
 function filteredLocationPoints() {
   const f=currentFilters();
-  return mapPoints.filter(p=>{
-    const code=clean(p.divipola||p.code);
-    const dept=clean(p.departamento||p.dept);
-    const muni=clean(p.municipio||p.muni);
-    return (!f.dept || code.startsWith(f.dept) || dept===selectedDepartmentName(f.dept)) &&
-      (!f.muni || code===f.muni || muni===selectedMunicipalityName(f.muni)) &&
-      (!f.partner || clean(p.partnerId)===f.partner || p.ally===selectedPartnerName(f.partner));
+  const rows=mapPoints.filter(p=>{
+    const info=territoryInfo(p);
+    return (!f.dept || info.deptCode===f.dept) &&
+      (!f.muni || info.muniCode===f.muni) &&
+      (!f.partner || clean(p.partnerId)===f.partner ||
+        normalizeText(p.ally)===normalizeText(selectedPartnerName(f.partner)));
   });
+  return rows.filter(p=>number(p.x)!==null&&number(p.y)!==null);
 }
 function filteredSales() {
   const f=currentFilters();
+  if(!["all","sales"].includes(f.type)) return [];
   return (appData.salesDetails||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchPeriod(r,f,"fecha_venta"));
+}
+function isDemoActivity(row) {
+  const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
+  return type.includes("DEMO_PEQUENA") || type.includes("DEMO_GRANDE") ||
+    type.includes("DEMOSTRACION PEQUENA") || type.includes("DEMOSTRACION GRANDE");
+}
+function isDjiActivity(row) {
+  const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
+  return type.includes("DJI_ACADEMY") || type.includes("PILOTO_CERTIFICADO") ||
+    type.includes("CERTIFICACION DJI") || number(row.pilotos_certificados)>0;
 }
 function filteredActivities() {
   const f=currentFilters();
-  return (appData.territorialActivities||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchPeriod(r,f,"fecha"));
+  if(["allies","sales"].includes(f.type)) return [];
+  return (appData.territorialActivities||[]).filter(r=>{
+    if(!matchGeo(r,f)||!matchPartner(r,f)||!matchPeriod(r,f,"fecha")) return false;
+    if(f.type==="demos") return isDemoActivity(r);
+    if(f.type==="dji") return isDjiActivity(r);
+    return true;
+  });
 }
+function addRowCoverage(codes,row) {
+  const info=territoryInfo(row);
+  if(info.deptCode) codes.add(info.deptCode);
+  if(info.muniCode) codes.add(info.muniCode);
+}
+function getCoverageCodes() {
+  const f=currentFilters();
+  const codes=new Set();
+  if(f.type==="all" || f.type==="allies") {
+    // Las sedes son cobertura permanente; al consultar un periodo concreto
+    // no se mezclan con ventas o actividades de ese periodo.
+    if(f.type==="allies" || (!f.year&&!f.quarter)) {
+      filteredLocationRows().forEach(row=>addRowCoverage(codes,row));
+    }
+  }
+  if(f.type==="all" || f.type==="sales") filteredSales().forEach(row=>addRowCoverage(codes,row));
+  if(["all","activities","demos","dji"].includes(f.type)) {
+    filteredActivities().forEach(row=>addRowCoverage(codes,row));
+  }
+  return codes;
+}
+function featureTerritoryCode(feature,level) {
+  const p=feature.properties||{};
+  return normalizeDivipola(level==="department"
+    ?(p.cod_depart||p.codgeo)
+    :(p.cod_dane_mpio||p.codgeo));
+}
+function territoryStyle(feature) {
+  const code=featureTerritoryCode(feature,activeTerritoryLevel);
+  const covered=activeCoverageCodes.has(code);
+  const f=currentFilters();
+  const selected=f.muni?code===f.muni:!!f.dept&&activeTerritoryLevel==="department"&&code===f.dept;
+  return {
+    color:covered?"#35E875":"#18783D",
+    weight:selected?2.6:covered?1.8:1.15,
+    opacity:1,
+    fillColor:covered?"#18A64B":"#07110A",
+    fillOpacity:covered?0.68:0.48,
+    lineJoin:"round"
+  };
+}
+
 function fillDepartmentSelect(select, includeAll=false) {
   const value=select.value;
   select.innerHTML=(includeAll?'<option value="">Todos los departamentos</option>':'<option value="">Selecciona departamento</option>')+
@@ -142,7 +239,7 @@ async function queryTerritory() {
   } else {
     layer=MUNI_LAYER;
     where="cod_depart='"+f.dept+"'";
-    outFields="cod_dane_mpio,municipio,nombre,cod_depart";
+    outFields="cod_dane_mpio,municipio,nombre,cod_depart,codgeo";
     level="municipality";
     if(f.muni) where="cod_dane_mpio='"+f.muni+"'";
   }
@@ -169,33 +266,36 @@ function updateSummary() {
   $("#territoryName").textContent=name;
   $("#territoryHint").textContent=f.muni
     ?"Vista delimitada del municipio seleccionado."
-    :f.dept?"Municipios que pertenecen al departamento seleccionado."
-    :"Selecciona o haz clic en un departamento para consultar sus municipios.";
+    :f.dept?"Municipios del departamento seleccionado. Los polígonos verdes tienen registros del filtro activo."
+    :"Selecciona un departamento para explorar sus municipios. Los polígonos verdes indican cobertura del filtro activo.";
   $("#territoryScope").textContent=f.muni
     ?"1 municipio":f.dept
     ?municipalities.filter(m=>m.dept===f.dept).length+" municipios"
     :departments.length+" departamentos";
   $("#territoryScopeDetail").textContent=f.muni
-    ?"La selección mantiene el contexto departamental."
-    :f.dept?"El mapa muestra únicamente los polígonos municipales de este departamento."
-    :"El mapa muestra únicamente los polígonos departamentales de Colombia.";
-  const type=f.type;
-  const allies=(type==="all"||type==="allies")?filteredLocationPoints().length:0;
-  const sales=(apiReady&&(type==="all"||type==="sales"))?filteredSales().length:0;
-  const activities=(apiReady&&(type==="all"||type==="activities"))?filteredActivities().length:0;
+    ?"El color verde indica cobertura en el municipio seleccionado."
+    :f.dept?"El mapa muestra los municipios del departamento y resalta los que tienen registros."
+    :"El mapa muestra departamentos y resalta los que tienen registros que coinciden con los filtros.";
+  const allies=filteredLocationPoints().length;
+  const sales=filteredSales().length;
+  const activities=filteredActivities().length;
   $("#kpiAllies").textContent=String(allies);
   $("#kpiSalesPending").textContent=apiReady?String(sales):"—";
   $("#kpiActivitiesPending").textContent=apiReady?String(activities):"—";
   $("#kpiMapPoints").textContent=apiReady?String(allies+sales+activities):String(allies);
-  $("#mapLevelTag").textContent=f.muni?"Vista municipal · 1 polígono":f.dept?"Vista municipal · "+$("#territoryScope").textContent:"Vista nacional · "+departments.length+" departamentos";
+  $("#mapLevelTag").textContent=f.muni
+    ?"Vista municipal · 1 polígono"
+    :f.dept?"Vista municipal · "+$("#territoryScope").textContent
+    :"Vista nacional · "+departments.length+" departamentos";
   if(apiReady) {
     const pendingSales=(appData.salesDetails||[]).filter(r=>!clean(r.departamento)||!clean(r.municipio)||!clean(r.codigo_divipola)).length;
     const pendingActivities=(appData.territorialActivities||[]).filter(r=>!clean(r.departamento)||!clean(r.municipio)||!clean(r.codigo_divipola)||!clean(r.fecha)).length;
-    $("#pendingDetail").textContent="Aún faltan datos territoriales en "+pendingSales+" ventas y "+pendingActivities+" actividades. Esos registros no se asignan a este polígono hasta completar su departamento y municipio.";
+    $("#pendingDetail").textContent="Pendientes de ubicación: "+pendingSales+" ventas y "+pendingActivities+" actividades. No se colorean territorios sin departamento y municipio verificados.";
   } else {
-    $("#pendingDetail").textContent="El mapa territorial está disponible. Para ver las cifras comerciales, conecta el Google Sheets del VISOR. Los registros sin departamento y municipio no se asignan automáticamente.";
+    $("#pendingDetail").textContent="Los puntos de aliados confirmados pueden consultarse desde el mapa. Para resaltar ventas, demostraciones y DJI Academy, conecta el Google Sheets del VISOR.";
   }
 }
+
 function applyPolygonSelection(feature,level) {
   const props=feature.properties||{};
   if(level==="department") {
@@ -209,15 +309,39 @@ function applyPolygonSelection(feature,level) {
   }
   refreshTerritory();
 }
+async function drawPartnerMarkers() {
+  if(!partnerMarkerLayer) return;
+  partnerMarkerLayer.clearLayers();
+  const points=filteredLocationPoints();
+  points.forEach(p=>{
+    const marker=L.marker([Number(p.y),Number(p.x)],{
+      icon:allyMarkerIcon,
+      title:p.name||p.ally||"Aliado DICOL",
+      alt:"Punto de aliado DICOL",
+      riseOnHover:true
+    });
+    const info=[p.muni||p.municipio,p.dept||p.departamento].filter(Boolean).join(", ");
+    const status=p.status||p.estado_ubicacion||"Ubicación registrada";
+    marker.bindPopup(
+      "<div class='ally-popup'><strong>"+escapeHtml(p.name||p.nombre_punto||p.ally||"Aliado DICOL")+
+      "</strong><span>"+escapeHtml(p.ally||p.aliado||"")+" </span><small>"+
+      escapeHtml(info)+"</small><em>"+escapeHtml(status)+"</em></div>"
+    );
+    marker.addTo(partnerMarkerLayer);
+  });
+}
 async function drawTerritory() {
   if(!map||!territoryLayer) return;
   const request=++territoryRequest;
   try {
     const {features,level}=await queryTerritory();
     if(request!==territoryRequest) return;
+    activeTerritoryLevel=level;
+    activeCoverageCodes=getCoverageCodes();
     territoryLayer.clearLayers();
     if(!features.length) {
       $("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección.";
+      await drawPartnerMarkers();
       updateSummary();
       return;
     }
@@ -239,13 +363,16 @@ async function drawTerritory() {
       const maxZoom=currentFilters().muni?10:currentFilters().dept?8:5;
       map.fitBounds(bounds.pad(0.06),{maxZoom});
     }
+    await drawPartnerMarkers();
     updateSummary();
   } catch(error) {
     if(request!==territoryRequest) return;
     $("#territoryHint").textContent="No se pudo cargar la cartografía de UPRA: "+error.message;
+    await drawPartnerMarkers();
     updateSummary();
   }
 }
+
 function refreshTerritory() {
   updateSummary();
   drawTerritory();
@@ -254,19 +381,17 @@ function initMap() {
   map=L.map("visorMap",{scrollWheelZoom:true,zoomControl:true,attributionControl:true}).setView([4.5,-74.2],5);
   map.attributionControl.setPrefix("");
   map.attributionControl.addAttribution("Límites administrativos: UPRA");
-  territoryLayer=L.geoJSON([] ,{
-    style:feature=>{
-      const f=currentFilters();
-      const isSelected=f.muni && String(feature.properties?.cod_dane_mpio||"")===f.muni;
-      return {
-        color:isSelected?"#1d6b3b":"#537b5d",
-        weight:isSelected?2.8:1.15,
-        opacity:1,
-        fillColor:isSelected?"#78b985":"#c8d9c5",
-        fillOpacity:isSelected?0.72:0.58
-      };
-    }
+  allyMarkerIcon=L.icon({
+    iconUrl:ALLY_ICON_URL,
+    iconSize:[30,45],
+    iconAnchor:[15,44],
+    popupAnchor:[0,-40],
+    className:"dicol-ally-map-pin"
+  });
+  territoryLayer=L.geoJSON([],{
+    style:feature=>territoryStyle(feature)
   }).addTo(map);
+  partnerMarkerLayer=L.layerGroup().addTo(map);
   drawTerritory();
 }
 
@@ -388,7 +513,9 @@ function wireDataManager() {
   });
 }
 function wireFilters() {
-  ["#filterPartner","#filterYear","#filterQuarter","#filterType"].forEach(sel=>$(sel).addEventListener("change",updateSummary));
+  ["#filterDepartment","#filterMunicipality","#filterPartner","#filterYear","#filterQuarter","#filterType"].forEach(sel=>
+    $(sel).addEventListener("change",refreshTerritory)
+  );
   $("#resetFilters").addEventListener("click",()=>{
     $("#filterDepartment").value="";
     fillMunicipalitySelect($("#filterMunicipality"),"",true);
@@ -399,6 +526,7 @@ function wireFilters() {
     refreshTerritory();
   });
 }
+
 async function start() {
   try{ await window.dicolAuthReady; }catch(_){ return; }
   renderPartnerOptions();
