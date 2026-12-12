@@ -19,6 +19,7 @@ let appData = {partners:[],partnerLocations:[],salesDetails:[],territorialActivi
 let mapPoints = [...INITIAL_POINTS];
 let apiReady = false;
 let territoryRequest = 0;
+let currentTerritoryFeatures = [];
 
 function setStatus(title, detail, state="pending") {
   $("#apiStatus").textContent = title;
@@ -312,6 +313,49 @@ function updateSummary() {
   }
 }
 
+function pointInRing(point,ring) {
+  const x=point.lng,y=point.lat; let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+    const xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi+Number.EPSILON)+xi)) inside=!inside;
+  }
+  return inside;
+}
+function pointInGeometry(point,geometry) {
+  if(!geometry) return false;
+  const polygons=geometry.type==='Polygon'?[geometry.coordinates]:geometry.type==='MultiPolygon'?geometry.coordinates:[];
+  return polygons.some(poly=>poly.length&&pointInRing(point,poly[0])&&!poly.slice(1).some(hole=>pointInRing(point,hole)));
+}
+function territoryLabelAnchor(layer) {
+  const bounds=layer.getBounds(); if(!bounds.isValid()) return null;
+  const sw=bounds.getSouthWest(),ne=bounds.getNorthEast(),candidates=[];
+  for(let yi=1;yi<=7;yi++) for(let xi=1;xi<=7;xi++) {
+    const p=L.latLng(sw.lat+(ne.lat-sw.lat)*yi/8,sw.lng+(ne.lng-sw.lng)*xi/8);
+    if(pointInGeometry(p,layer.feature.geometry)) candidates.push(p);
+  }
+  if(!candidates.length) return null;
+  const center=bounds.getCenter(); candidates.sort((a,b)=>map.distance(b,center)-map.distance(a,center));
+  return candidates[0];
+}
+function drawTerritoryLabels() {
+  if(!map||!territoryLayer) return;
+  territoryLayer.eachLayer(layer=>{if(layer.getTooltip()) layer.unbindTooltip();});
+  const zoom=map.getZoom(),level=activeTerritoryLevel;
+  if((level==='department'&&zoom<4.5)||(level==='municipality'&&zoom<6.5)) return;
+  const markerPixels=filteredLocationPoints().map(p=>map.latLngToLayerPoint([Number(p.y),Number(p.x)])),accepted=[];
+  territoryLayer.eachLayer(layer=>{
+    const b=layer.getBounds(),nw=map.latLngToLayerPoint(b.getNorthWest()),se=map.latLngToLayerPoint(b.getSouthEast());
+    const w=Math.abs(se.x-nw.x),h=Math.abs(se.y-nw.y); if(w<42||h<22) return;
+    const anchor=territoryLabelAnchor(layer); if(!anchor) return;
+    const pixel=map.latLngToLayerPoint(anchor);
+    if(markerPixels.some(p=>p.distanceTo(pixel)<38)||accepted.some(p=>p.distanceTo(pixel)<58)) return;
+    accepted.push(pixel);
+    const props=layer.feature.properties||{},name=level==='department'?(props.nombre||'Departamento'):(props.municipio||props.nombre||'Municipio');
+    const size=level==='department'?(w<85?9:11):(w<75?8:10);
+    layer.bindTooltip(name,{permanent:true,direction:'center',className:'territory-label',opacity:1,interactive:false}).openTooltip(anchor);
+    const tip=layer.getTooltip(); if(tip&&tip.getElement()) tip.getElement().style.setProperty('--territory-label-size',size+'px');
+  });
+}
 function applyPolygonSelection(feature,level) {
   const props=feature.properties||{};
   if(level==="department") {
@@ -355,6 +399,7 @@ async function drawTerritory() {
     activeTerritoryLevel=level;
     activeCoverageCodes=getCoverageCodes();
     territoryLayer.clearLayers();
+    currentTerritoryFeatures=features;
     if(!features.length) {
       $("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección.";
       await drawPartnerMarkers();
@@ -363,23 +408,14 @@ async function drawTerritory() {
     }
     const geoFeatures=features.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
     territoryLayer.addData({type:"FeatureCollection",features:geoFeatures});
-    territoryLayer.eachLayer(layer=>{
-      const props=layer.feature.properties||{};
-      const name=level==="department"?(props.nombre||"Departamento"):(props.municipio||props.nombre||"Municipio");
-      layer.bindTooltip(name,{
-        permanent:true,
-        direction:"center",
-        className:"territory-label",
-        opacity:1
-      });
-      layer.on("click",()=>applyPolygonSelection(layer.feature,level));
-    });
+    territoryLayer.eachLayer(layer=>{layer.on('click',()=>applyPolygonSelection(layer.feature,level));});
     const bounds=territoryLayer.getBounds();
     if(bounds.isValid()) {
       const maxZoom=currentFilters().muni?10:currentFilters().dept?8:5;
       map.fitBounds(bounds.pad(0.06),{maxZoom});
     }
     await drawPartnerMarkers();
+    drawTerritoryLabels();
     updateSummary();
   } catch(error) {
     if(request!==territoryRequest) return;
@@ -408,6 +444,7 @@ function initMap() {
     style:feature=>territoryStyle(feature)
   }).addTo(map);
   partnerMarkerLayer=L.layerGroup().addTo(map);
+  map.on('zoomend',drawTerritoryLabels);
   drawTerritory();
 }
 
