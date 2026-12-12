@@ -57,7 +57,7 @@ function matchGeo(row,f) {
 function selectedDepartmentName(code) { return departments.find(d=>d.code===code)?.name || ""; }
 function selectedMunicipalityName(code) { return municipalities.find(m=>m.code===code)?.muni || ""; }
 function matchPartner(row,f) { return !f.partner || clean(row.aliado_id || row.partnerId)===f.partner || clean(row.aliado || row.nombre || row.ally)===selectedPartnerName(f.partner); }
-function selectedPartnerName(id) { return appData.partners.find(p=>p.id===id)?.nombre || INITIAL_POINTS.find(p=>p.partnerId===id)?.ally || ""; }
+function selectedPartnerName(id) { return appData.partners.find(p=>p.id===id)?.nombre || INITIAL_POINTS.find(p=>p.partnerId===id || p.ally===id)?.ally || ""; }
 function matchPeriod(row,f,dateField) {
   const period=periodOf(row,dateField);
   if (f.year && !period.startsWith(f.year)) return false;
@@ -144,7 +144,7 @@ function updateKpis() {
     : "Modo inicial: "+459+" ventas SELL THROUGH y "+314+" demostraciones/certificaciones históricas quedaron en el Excel para completar. El mapa ya permite explorar ubicaciones de aliados.";
 }
 function renderPartnerOptions() {
-  const partners=appData.partners.length?appData.partners:INITIAL_POINTS.map(p=>({id:p.partnerId,nombre:p.ally}));
+  const partners=appData.partners.length?appData.partners:INITIAL_POINTS.map(p=>({id:p.partnerId || p.ally,nombre:p.ally}));
   const unique=[...new Map(partners.map(p=>[p.id,p])).values()].sort((a,b)=>clean(a.nombre).localeCompare(clean(b.nombre)));
   ["#filterPartner",".partner-options"].forEach(sel=>{
     document.querySelectorAll(sel).forEach(el=>{

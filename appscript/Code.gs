@@ -753,16 +753,30 @@ function savePartnerLocation_(data) {
   if ((lat === undefined) !== (lon === undefined)) throw new Error("Registre latitud Y y longitud X juntas.");
   if (lat !== undefined && (!isFinite(lat) || lat < -90 || lat > 90 || !isFinite(lon) || lon < -180 || lon > 180)) throw new Error("Las coordenadas X/Y no son válidas.");
   const now = new Date().toISOString();
-  return upsertPatch_(SHEET_NAMES.partnerLocations, {
+  const isPrimary = data.es_punto_principal === undefined
+    ? true
+    : String(data.es_punto_principal).toLowerCase() === "true";
+  const visible = data.visible_en_mapa === undefined
+    ? lat !== undefined
+    : String(data.visible_en_mapa).toLowerCase() === "true";
+  const location = upsertPatch_(SHEET_NAMES.partnerLocations, {
     id:data.id || Utilities.getUuid(), aliado_id:partner.id, aliado:partner.nombre,
     nombre_punto:String(data.nombre_punto).trim(), tipo_punto:data.tipo_punto || "TIENDA",
     direccion:data.direccion || "", departamento:String(data.departamento).trim(),
     municipio:String(data.municipio).trim(), codigo_divipola:String(data.codigo_divipola).trim(),
     longitud_X:lon, latitud_Y:lat, estado_ubicacion:data.estado_ubicacion || (lat !== undefined ? "CONFIRMADA" : "FALTA_COORDENADA_XY"),
-    es_punto_principal:Boolean(data.es_punto_principal), visible_en_mapa:Boolean(data.visible_en_mapa) && lat !== undefined,
+    es_punto_principal:isPrimary, visible_en_mapa:visible && lat !== undefined,
     fuente:data.fuente || "MANUAL", url_fuente:data.url_fuente || "", url_google_maps:data.url_google_maps || "",
     observaciones:data.observaciones || "", creado_en:data.creado_en || now, actualizado_en:now
   });
+  if (isPrimary) {
+    upsertPatch_(SHEET_NAMES.partners, {
+      id:partner.id, direccion:data.direccion || "", departamento:String(data.departamento).trim(),
+      municipio:String(data.municipio).trim(), codigo_divipola:String(data.codigo_divipola).trim(),
+      longitud:lon, latitud:lat, ubicacion_confirmada:Boolean(data.codigo_divipola && lat !== undefined && lon !== undefined)
+    });
+  }
+  return location;
 }
 
 function saveAssignedCoverage_(data) {
