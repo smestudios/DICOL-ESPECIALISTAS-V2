@@ -1,76 +1,36 @@
-# Portal interno DICOL
+# DICOL · VISOR Agrocomercial (V2)
 
-Aplicación web estática para acceder a las herramientas internas de DICOL: legalización de gastos, solicitud de viáticos y control de rebates.
+Esta versión mantiene los módulos administrativos existentes y agrega **VISOR Agrocomercial** como acceso principal para el análisis territorial de aliados, ventas y actividades.
 
-## Estructura del proyecto
+## Estructura
 
-La estructura separa los recursos por responsabilidad para que sea fácil localizar, actualizar y desplegar cada pieza:
+- `visor.html`: mapa, filtros territoriales y formularios de captura.
+- `assets/scripts/modules/visor.js`: consulta UPRA, renderiza puntos y se conecta al nuevo Apps Script.
+- `assets/styles/visor.css`: estilos del visor.
+- `appscript/Code.gs`: API completa (rebates + VISOR) para vincular al nuevo Google Sheets.
+- `rebates.html`: administración histórica de metas, evaluaciones y rebates; se conserva para no eliminar la fuente comercial.
+- Los módulos de legalizaciones, autenticación y actualización permanecen en el proyecto.
 
-```text
-.
-├── index.html                    # Portada y accesos a las herramientas
-├── login.html                    # Inicio de sesión
-├── legalizacion-gastos.html      # Módulo de legalización
-├── rebates.html                  # Módulo de rebates
-├── assets/
-│   ├── images/                   # Recursos visuales de marca
-│   ├── templates/                # Formatos institucionales descargables
-│   ├── styles/                   # Estilos compartidos y específicos por módulo
-│   └── scripts/
-│       ├── auth/                 # Configuración y flujo de autenticación
-│       └── modules/              # Lógica de cada herramienta
-├── appscript/                    # Integración de Google Apps Script
-└── docs/                         # Guías operativas y documentación técnica
-```
+## Preparar el Google Sheets del VISOR
 
-### Criterios de mantenimiento
+1. Crea un Google Sheets nuevo importando `DICOL_VISOR_AGROCOMERCIAL_GOOGLE_SHEETS_API.xlsx`.
+2. Conserva exactamente los nombres de pestañas y encabezados del archivo.
+3. En ese Google Sheets abre **Extensiones → Apps Script**.
+4. Reemplaza el contenido de `Code.gs` con el archivo `appscript/Code.gs` de este repositorio. No pegues simultáneamente el antiguo `Code.gs` y otro `Code_VISOR.gs`, porque se duplicarían constantes y funciones.
+5. Ejecuta `setup()` una vez y después `setupVisorAgrocomercial()` una vez. Autoriza los permisos solicitados. Las filas pendientes del Excel ya tienen identificadores de origen para que la preparación no vuelva a duplicar los saldos históricos de demos y certificados.
+6. En **Configuración del proyecto → Propiedades del script**, agrega `FIREBASE_WEB_API_KEY` con la API key web de tu proyecto Firebase.
+7. Implementa como **Aplicación web** (ejecutar como tu cuenta; acceso según la política interna de DICOL) y copia la URL terminada en `/exec`.
+8. Pega esa URL en `visorAppsScriptUrl` dentro de `assets/scripts/config/dicol-config.js`. Publica el cambio de GitHub Pages.
 
-- Mantén las páginas HTML en la raíz para preservar enlaces simples y compatibilidad con hosting estático.
-- Agrega imágenes en `assets/images/`, formatos oficiales en `assets/templates/` y no los mezcles con el código.
-- Añade estilos y scripts del módulo correspondiente en `assets/styles/` y `assets/scripts/modules/`; reutiliza `site.css` solamente para elementos compartidos.
-- Toda página interna debe cargar `assets/scripts/auth/auth-guard.js` para conservar la protección de acceso.
+## Uso y geografía
 
-## Perfiles de acceso
+- La interfaz consulta las capas de UPRA: departamentos (MapServer/7) y municipios (MapServer/8), con el código DIVIPOLA.
+- Longitud es X y latitud es Y. Para dibujar en Leaflet se usa primero Y y luego X.
+- Los puntos de tienda con coordenadas disponibles aparecen en el modo inicial; los puntos con conflicto o sin coordenadas quedan fuera del mapa.
+- Las ventas SELL THROUGH y las actividades históricas no se geolocalizan automáticamente con el municipio del aliado. Debe ingresarse el lugar real de la operación.
+- La capa de corregimientos/centros poblados no se habilita en esta versión: el recurso oficial específico debe validarse antes de incorporarlo.
+- Sin configurar `visorAppsScriptUrl`, el mapa de referencia y los filtros iniciales funcionan en modo lectura; los formularios de guardado quedan deshabilitados hasta conectar el nuevo Sheets.
 
-La administración local de perfiles `admin` y `specialist` con Python, las reglas de Firestore y la integración segura con Google Sheets se documentan en [Acceso y perfiles](docs/ACCESO_Y_PERFILES.md). Las credenciales administrativas no se guardan ni se usan desde el navegador.
+## Seguridad
 
-## Alcance actual del lector QR
-
-El lector QR tiene una sola responsabilidad: identificar el **CUFE** de la factura. Cuando el código también contiene una URL segura del dominio `dian.gov.co`, se habilita el botón **Consultar en DIAN**, que abre esa URL en una pestaña nueva.
-
-La aplicación no intenta consultar, automatizar ni eludir controles de la DIAN desde el navegador. Tampoco inventa datos fiscales ni clasifica gastos a partir de texto QR incompleto.
-
-## Flujo que vamos a construir
-
-1. Escanear el QR y obtener el CUFE.
-2. Abrir la consulta oficial incluida en el QR, cuando esté disponible, para que la persona complete cualquier control requerido por DIAN.
-3. Obtener la factura desde un mecanismo autorizado por DIAN o el proveedor tecnológico (preferiblemente XML).
-4. Enviar los datos fiscales verificables a un backend: CUFE, factura, emisor, NIT, fecha, impuestos, forma de pago y total.
-5. Usar IA únicamente en el backend para proponer el concepto del gasto y su confianza.
-6. Mostrar el resultado para aprobación humana.
-7. Guardar la factura aprobada, su auditoría y generar el Excel con el mapeo exacto de la plantilla institucional.
-
-## Requisitos para la siguiente etapa
-
-- Confirmar el canal autorizado para consultar/descargar el XML o los datos de la factura usando CUFE y el NIT de DICOL (`901721119`) cuando corresponda.
-- Crear un backend. Las credenciales, el NIT configurado y `OPENAI_API_KEY` nunca deben estar en JavaScript del navegador.
-- Definir una base de datos o almacenamiento de auditoría: CUFE, documento recibido, respuesta de consulta, usuario, fecha de aprobación, clasificación y Excel generado.
-- Revisar la plantilla oficial para mapear las celdas, fórmulas y campos obligatorios antes de automatizar la exportación.
-
-## Diligenciamiento del formato de legalización
-
-El módulo usa la hoja institucional `S-CON-FO-02` sin modificar el archivo de plantilla. A partir del ejemplo se diligencian los campos de la salida (responsable, identificación, cargo, ciudad/fecha, centro de costo, tipo y valor de fondo/anticipo) y las facturas en las columnas **Descripción C.O., Fecha, Medio de pago, No. Factura, NIT, Nombre proveedor, Concepto y Valor**. El archivo descargado conserva únicamente las filas realmente diligenciadas, desplaza los totales justo después de ellas y crea más filas con el formato de la plantilla cuando son necesarias.
-
-Los totales se calculan a partir de las categorías del formato: **Peajes y Parqueadero**, **Hotel**, **Alimentación** y **Otros**. El archivo exportado conserva la plantilla y deja los valores de total, valor a legalizar y valor a reintegrar calculados; la persona responsable debe revisar el resultado antes de radicarlo.
-
-El módulo admite PDF y fotos JPG o PNG. Al generar `Facturas.pdf`, los PDF se incorporan sin alteración para conservar su texto seleccionable. Cada foto principal incorpora arriba un resumen seleccionable y copiable con NIT, número de factura, valor total y los demás datos registrados. Al tomar la foto se decide si requiere soporte firmado; cuando corresponda, el recibo firmado se adjunta después desde el botón **+ Soporte** de esa factura y se conserva después de la foto sin repetir el resumen.
-
-## Organización de plantillas y rebates
-
-Los formatos oficiales descargables se encuentran en `assets/templates/`: `S-CON-FO-02.6 LEGALIZACION DE GASTOS. v 2.0.xlsx` y `SOLICITUD DE  VIATICOS.XLSX`. La página de inicio y el módulo de legalización los enlazan desde esa carpeta.
-
-El nuevo tablero `rebates.html` ofrece seguimiento por aliado y trimestre, gestión local de aliados/especialistas y una lectura de indicadores. La guía de operación y la base para Google Apps Script están en [`docs/REBATES.md`](docs/REBATES.md) y [`appscript/Code.gs`](appscript/Code.gs).
-
-## Cierre de legalizaciones
-
-La legalización usa un Apps Script y una hoja de cálculo independientes de rebates: **LEGALIZACIONES DE GASTOS**. Cada salida genera una pestaña propia asociada al ID de especialista firmado por Firebase y guarda sus soportes en `Facturas/<especialista>/<salida>/` del repositorio configurado. Al finalizar se solicitan `Legalizaciones.xlsx` y `Facturas.pdf`; después de la confirmación se eliminan la pestaña, el registro y todos sus archivos. La instalación del Apps Script, el token de GitHub y la URL que debe configurarse en el frontend están documentados en [Legalizaciones de gastos](docs/LEGALIZACIONES_DE_GASTOS.md).
+No incluyas claves privadas ni tokens en este repositorio. Restringe el Google Sheets y el acceso a la aplicación a personal autorizado. La API valida el token Firebase y el vínculo de especialista en el backend.
