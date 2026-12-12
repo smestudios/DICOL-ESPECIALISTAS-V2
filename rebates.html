@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DICOL | Rebates</title>
+    <link rel="stylesheet" href="assets/styles/site.css" />
+    <link rel="stylesheet" href="assets/styles/rebates.css" />
+    <script type="module" src="assets/scripts/auth/auth-guard.js"></script>
+  </head>
+  <body class="rebates-body">
+    <nav class="navbar" aria-label="Navegación principal">
+      <a class="logo" href="index.html#inicio"
+        ><img src="assets/images/dicol-logo.webp" alt="Logo DICOL" /><span
+          >DICOL</span
+        ></a
+      >
+      <ul class="nav-links">
+        <li><a href="index.html#inicio">Inicio</a></li>
+        <li><a href="legalizacion-gastos.html">Legalización</a></li>
+        <li><a class="is-current" href="rebates.html">Rebates</a></li>
+      </ul>
+      <div class="nav-actions"><button class="nav-button" id="policyButton" type="button">Reglas de rebate</button><button class="nav-button nav-button--logout" data-logout type="button">Cerrar sesión</button></div>
+    </nav>
+    <main class="rebates-app">
+      <section class="rebates-hero">
+        <div>
+          <p class="eyebrow">DICOL · CONTROL COMERCIAL</p>
+          <h1>Rebates DICOL</h1>
+          <p>
+            Seguimiento de aliados y desempeño comercial por responsable.
+          </p>
+        </div>
+        <div class="hero-controls">
+          <label
+            >Año<input id="yearFilter" aria-label="Año de seguimiento" type="number" min="2000" max="9999" step="1" inputmode="numeric" /></label
+          ><label
+            >Trimestre<select id="quarterFilter">
+              <option>Q1</option>
+              <option>Q2</option>
+              <option>Q3</option>
+              <option>Q4</option>
+            </select></label
+          ><button
+            class="rebate-button rebate-button--primary"
+            id="newPartnerButton"
+          >
+            + Agregar aliado</button
+          ><button class="rebate-button" id="specialistButton">
+            Gestionar usuarios
+          </button><button class="rebate-button" id="parametersButton">
+            Metas del aliado
+          </button>
+          <p id="connectionStatus" class="connection-status" role="status">
+            Conectando con Google Sheets…
+          </p>
+        </div>
+      </section>
+      <section class="summary-grid" aria-live="polite">
+        <article>
+          <span>Aliados activos</span><strong id="partnerCount">0</strong
+          ><small id="partnerCountDetail">En seguimiento por DICOL</small>
+        </article>
+        <article>
+          <span>Cumplimiento general</span><strong id="averageScore">0%</strong
+          ><small>Promedio ponderado del trimestre</small>
+        </article>
+        <article>
+          <span>Rebate ganado</span><strong id="projectedRebate">0%</strong
+          ><small>Estimación, sujeta a validación</small>
+        </article>
+        <article>
+          <span>Requieren gestión</span><strong id="atRiskCount">0</strong
+          ><small>Por debajo de 60% de cumplimiento</small>
+        </article>
+      </section>
+      <section class="view-tabs" role="tablist">
+        <button class="active" data-view="general">Resumen DICOL</button
+        ><button data-view="specialists">Por usuario</button
+        ><button data-view="partner">Ficha del aliado</button>
+      </section>
+      <section id="generalView" class="dashboard-view">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">VISIÓN GENERAL</p>
+            <h2>Aliados</h2>
+          </div>
+          <p>
+            Consulte el cumplimiento y los rebates proyectados de cada aliado.
+          </p>
+        </div>
+        <div id="generalTable" class="table-card"></div>
+      </section>
+      <section id="specialistsView" class="dashboard-view" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">RESPONSABLES DICOL</p>
+            <h2>Desempeño por responsable</h2>
+          </div>
+          <p>
+            Consulte el cumplimiento consolidado de la cartera de cada responsable.
+          </p>
+        </div>
+        <div id="specialistCards" class="specialist-cards"></div>
+      </section>
+      <section id="partnerView" class="dashboard-view" hidden>
+        <div class="partner-workspace">
+          <aside class="partner-sidebar">
+            <div>
+              <p class="eyebrow">ALIADOS</p>
+              <h2>Cartera de aliados</h2>
+            </div>
+            <input
+              id="partnerSearch"
+              type="search"
+              placeholder="Buscar aliado"
+            />
+            <div id="partnerList"></div>
+          </aside>
+          <section class="partner-detail">
+            <div id="detailContent" hidden>
+              <div class="detail-header">
+                <div>
+                  <p id="detailSpecialist" class="eyebrow"></p>
+                  <h2 id="detailName"></h2>
+                  <p id="detailContext"></p>
+                </div>
+                <div>
+                  <button class="rebate-button" id="editPartnerButton">
+                    Editar aliado</button
+                  ><button class="rebate-button" id="reassignPartnerButton">
+                    Cambiar usuario responsable</button
+                  ><button class="text-danger" id="deletePartnerButton">
+                    Eliminar aliado
+                  </button>
+                  <button class="rebate-button" id="downloadSummaryButton" type="button">
+                    Descargar resumen PDF
+                  </button>
+                </div>
+              </div>
+              <section class="rebate-credit-card" aria-label="Saldo acumulado de rebates">
+                <div><p class="eyebrow">BOLSA DE REBATES</p><h3 id="rebateCreditBalance">0 equipo(s)</h3><p id="rebateCreditDetail">Aún no hay rebates acumulados.</p></div>
+                <button class="rebate-button rebate-button--primary" id="applyRebateButton" type="button">Aplicar rebate acumulado</button>
+              </section>
+              <section class="commercial-overview" aria-label="Resumen comercial del aliado">
+                <div class="commercial-overview__heading">
+                  <div>
+                    <p class="eyebrow">PULSO COMERCIAL · <span id="commercialQuarter">Q1</span></p>
+                    <h3>Resumen comercial</h3>
+                  </div>
+                  <div><p id="commercialStatus"></p></div>
+                </div>
+                <div class="commercial-metrics">
+                  <article><span>Evaluación</span><strong id="commercialScore">0%</strong><small>cumplimiento ponderado</small></article>
+                  <article><span>Facturación</span><strong id="commercialBilling">$0</strong><small>ventas registradas con IVA</small></article>
+                  <article><span>Rebate ganado</span><strong id="commercialCalculated">0%</strong><small>según categoría del trimestre</small></article>
+                  <article><span>Rebates aplicados</span><strong id="commercialApplied">0 equipo(s)</strong><small>equipos aplicados desde la bolsa</small></article>
+                  <article><span>Resultado ventas</span><strong id="commercialSales">0</strong><small>unidades o ventas calificadas</small></article>
+                  <article><span>Demos totales</span><strong id="commercialDemos">0%</strong><small>cumplimiento registrado</small></article>
+                  <article><span>Refacciones</span><strong id="commercialParts">$0</strong><small>compra registrada con IVA</small></article>
+                  <article><span>Indicadores al día</span><strong id="commercialIndicators">0/0</strong><small>con meta cumplida</small></article>
+                </div>
+                <div id="commercialKpis" class="commercial-kpis"></div>
+                <div class="commercial-charts"><section><h4>Compra de equipos (unidades)</h4><div id="modelSales" class="model-sales"></div></section><section><h4>Compra de refacciones (COP)</h4><strong id="commercialPartsChart">$0</strong><p>Monto registrado de refacciones del trimestre.</p></section></div>
+              </section>
+              <div class="score-grid">
+                <article class="score-card">
+                  <p>Resultado trimestral</p>
+                  <div class="score-ring">
+                    <strong id="scoreValue">0%</strong
+                    ><span id="scoreGrade">Nivel —</span>
+                  </div>
+                  <p id="scoreExplanation"></p>
+                </article>
+                <article class="policy-card">
+                  <p>Rebate ganado</p>
+                  <strong id="rebateValue">0%</strong
+                  ><span id="gradeName">Sin clasificar</span>
+                  <p>
+                    Se liquida en el trimestre siguiente únicamente después de
+                    validar requisitos, soportes y condiciones comerciales.
+                  </p>
+                </article>
+                <article class="trend-card">
+                  <p>Avance anual del aliado · <span id="trendYear"></span></p>
+                  <div id="trendChart" class="trend-chart"></div>
+                  <div class="chart-labels">
+                    <span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span>
+                  </div>
+                </article>
+              </div>
+              <section class="indicators-section">
+                <div class="section-heading">
+                  <div>
+                    <p class="eyebrow">CUMPLIMIENTO DEL ALIADO</p>
+                    <h3>Indicadores y evidencias</h3>
+                  </div>
+                  <button class="rebate-button" id="editEvaluationButton">
+                    Editar evaluación
+                  </button>
+                </div>
+                <div class="evaluation-summary">
+                  <label>Resultado de ventas <span class="info-tooltip" tabindex="0">i<span>Ingrese la cantidad de equipos o ventas que califican para rebate en el trimestre seleccionado. Use el reporte comercial o las facturas aprobadas.</span></span><input id="salesResultInput" type="number" min="0" step="1" disabled /></label>
+                  <label>% rebate calculado <span class="info-tooltip" tabindex="0">i<span>Porcentaje ganado según la política vigente, el tipo de venta y los soportes validados. Ejemplo: 5 para 5%.</span></span><input id="calculatedRebateInput" type="number" min="0" max="100" step="0.01" disabled /></label>
+                  <label>% rebate aplicado <span class="info-tooltip" tabindex="0">i<span>Porcentaje que efectivamente se aplicó o aprobó. Normalmente se registra después de validar soportes y condiciones comerciales.</span></span><input id="appliedRebateInput" type="number" min="0" max="100" step="0.01" disabled /></label>
+                  <label>Demos pequeñas soportadas<input id="smallDemosInput" type="number" min="0" step="1" disabled /></label>
+                  <label>Demos grandes soportadas<input id="largeDemosInput" type="number" min="0" step="1" disabled /></label>
+                  <label>Personas certificadas DJI<input id="djiCertifiedInput" type="number" min="0" step="1" disabled /></label>
+                </div>
+                <label class="evaluation-justification">Justificación y soportes <span class="info-tooltip" tabindex="0">i<span>Indique cotizaciones, facturas, evidencias de demostración, documentos pendientes y cualquier motivo que sustente el resultado.</span></span><textarea id="evaluationJustification" rows="4" disabled placeholder="Ej.: COT3434 · T100 · factura validada; evidencia de demo adjunta."></textarea></label>
+                <p id="policyNote" class="policy-note"></p>
+                <div id="indicatorGrid" class="indicator-grid"></div>
+              </section>
+              <section class="requirements-card" aria-label="Resumen de metas del aliado">
+                <div><p class="eyebrow">METAS DEL ALIADO</p><h3>Avance por indicador</h3><p>Cada indicador muestra su avance real frente a la meta del trimestre. Para el rebate, un indicador aporta su peso solo al llegar al 100 %; las dos demostraciones deben cumplirse.</p></div>
+                <div id="requirementsProgress" class="requirements-progress"></div>
+              </section>
+              <section class="insight-grid">
+                <article>
+                  <p class="eyebrow">CONCLUSIÓN PARA EL ALIADO</p>
+                  <h3 id="statusTitle"></h3>
+                  <p id="statusText"></p>
+                </article>
+                <article>
+                  <p class="eyebrow">PRÓXIMOS COMPROMISOS</p>
+                  <ul id="priorityActions"></ul>
+                </article>
+              </section>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <dialog id="partnerDialog">
+      <form id="partnerForm">
+        <div class="dialog-heading">
+          <h2 id="partnerDialogTitle">Agregar aliado</h2>
+          <button type="button" data-close="partnerDialog">×</button>
+        </div>
+        <input id="partnerId" type="hidden" /><label
+          >Empresa aliada <span class="info-tooltip" tabindex="0">i<span>Nombre comercial único del aliado. No se permiten duplicados.</span></span><input
+            id="partnerName"
+            required
+            placeholder="Nombre de la empresa" /></label
+        ><label id="partnerSpecialistField"
+          >Usuario responsable DICOL <span class="info-tooltip" tabindex="0">i<span>Persona DICOL que administra el seguimiento y los soportes del aliado.</span></span><select
+            id="partnerSpecialist"
+            required
+          ></select><small id="partnerSpecialistHelp" class="dialog-help" hidden></small></label
+        ><label
+          >Ciudad / zona <span class="info-tooltip" tabindex="0">i<span>Ubicación comercial o zona asignada para facilitar filtros y seguimiento.</span></span><input
+            id="partnerZone"
+            placeholder="Ej. Bogotá" /></label
+        ><label
+          >Información y notas <span class="info-tooltip" tabindex="0">i<span>Contexto permanente del aliado. Para soportes de un trimestre use Justificación y soportes en la evaluación.</span></span><textarea
+            id="partnerNotes"
+            rows="3"
+            placeholder="Compromisos, contexto o novedades"
+          ></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button
+            class="rebate-button"
+            type="button"
+            data-close="partnerDialog"
+          >
+            Cancelar</button
+          ><button id="partnerSubmitButton" class="rebate-button rebate-button--primary" type="submit" data-save-action="savePartner">
+            Guardar aliado
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="rebateApplyDialog"><form id="rebateApplyForm"><div class="dialog-heading"><div><p class="eyebrow">APLICACIÓN · <span id="rebateApplyQuarter"></span></p><h2>Aplicar rebates acumulados</h2></div><button type="button" data-close="rebateApplyDialog">×</button></div><p class="dialog-help">Elija cuántos rebates aplicar de cada porcentaje disponible. Un rebate equivale a un equipo y puede usar sólo una parte del saldo.</p><div id="rebateApplyList" class="rebate-apply-list"></div><div class="dialog-actions"><button class="rebate-button" type="button" data-close="rebateApplyDialog">Cancelar</button><button class="rebate-button rebate-button--primary" type="submit" data-save-action="applyRebateCredits">Aplicar rebates</button></div></form></dialog>
+    <dialog id="parametersDialog"><form id="parametersForm"><div class="dialog-heading"><h2>Parámetros de cumplimiento</h2><button type="button" data-close="parametersDialog">×</button></div><p class="dialog-help">Metas del aliado para este trimestre. Cada meta se compara contra el resultado registrado para calcular el indicador.</p><div id="parametersList" class="parameters-list"></div><div class="dialog-actions"><button class="rebate-button rebate-button--primary" type="submit" data-save-action="saveParameters">Guardar parámetros</button></div></form></dialog>
+    <dialog id="evaluationDialog" class="evaluation-dialog"><form id="evaluationForm"><div class="dialog-heading"><div><p class="eyebrow">EDICIÓN AISLADA · <span id="evaluationDialogQuarter"></span></p><h2 id="evaluationDialogPartner">Actualizar cumplimiento</h2></div><button type="button" data-close="evaluationDialog">×</button></div><p class="dialog-help">Registre los valores reales del trimestre. La meta de refacciones se calcula automáticamente como el porcentaje configurado del monto comprado en equipos.</p><div id="evaluationPreview" class="evaluation-preview"></div><div class="evaluation-form-grid"><label>Equipos comprados (unidades)<input id="editEquipmentUnits" type="number" min="0" step="1" required></label><label>Monto comprado en equipos (COP)<input id="editEquipmentAmount" type="number" min="0" step="1" required></label><label>Compra de refacciones (COP)<input id="editPartsAmount" type="number" min="0" step="1" required></label><label>Demos pequeñas realizadas<input id="editSmallDemos" type="number" min="0" step="1" required></label><label>Demos grandes realizadas<input id="editLargeDemos" type="number" min="0" step="1" required></label><label>Personas certificadas DJI Academy<input id="editDjiCertified" type="number" min="0" step="1" required></label><label>Cartas firmadas<input id="editLetters" type="number" min="0" step="1" required></label><label>Rebate aplicado histórico (%)<input id="editAppliedRebate" type="number" min="0" max="100" step="0.01" required><small>Se conserva para registros anteriores. Los nuevos rebates se aplican desde la bolsa acumulada.</small></label></div><label>Justificación y soportes<textarea id="editJustification" rows="4" placeholder="Facturas, evidencias de demos, DJI Academy, excepciones o pendientes."></textarea></label><div class="dialog-actions"><button class="rebate-button" type="button" data-close="evaluationDialog">Cancelar</button><button class="rebate-button rebate-button--primary" type="submit" data-save-action="saveEvaluation">Guardar cambios</button></div></form></dialog>
+    <dialog id="specialistDialog">
+      <div class="dialog-heading">
+        <h2>Responsables DICOL</h2>
+        <button type="button" data-close="specialistDialog">×</button>
+      </div>
+      <p class="dialog-help">
+        Cada usuario responsable se relaciona con Firebase mediante el ID
+        mostrado abajo. Internamente, el rol <code>specialist</code> conserva
+        el vínculo con los aliados asignados.
+      </p>
+      <div id="specialistManager"></div>
+      <form id="specialistForm" class="inline-form">
+        <input
+          id="specialistName"
+          required
+          placeholder="Nombre completo"
+        /><input id="specialistZone" placeholder="Zona" /><button
+          class="rebate-button rebate-button--primary"
+          type="submit"
+          data-save-action="saveSpecialist"
+        >
+          Agregar
+        </button>
+      </form>
+    </dialog>
+    <dialog id="policyDialog">
+      <form id="policyForm">
+        <div class="dialog-heading">
+          <h2>Reglas de rebates</h2>
+          <button type="button" data-close="policyDialog">×</button>
+        </div>
+        <p class="dialog-help">
+          Reglas vigentes para el cálculo del rebate del trimestre.
+        </p>
+        <div id="policyFields"></div>
+        <div class="dialog-actions"><button class="rebate-button rebate-button--primary" type="button" data-close="policyDialog">Entendido</button></div>
+      </form>
+    </dialog>
+    <script>document.addEventListener("keydown", (event) => { if (event.ctrlKey && event.key.toLowerCase() === "r" && document.documentElement.dataset.userRole === "admin") { event.preventDefault(); window.location.href = "actualizacion.html"; } });</script>
+    <script type="module" src="assets/scripts/auth/logout.js"></script>
+    <script type="module" src="assets/scripts/modules/rebates.js"></script>
+  </body>
+</html>

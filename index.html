@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#050805" />
+    <meta name="description" content="Portal interno de DICOL para acceder a sus herramientas administrativas." />
+    <title>DICOL | Portal administrativo</title>
+    <link rel="stylesheet" href="assets/styles/site.css" />
+    <script type="module" src="assets/scripts/auth/auth-guard.js"></script>
+  </head>
+  <body>
+    <header class="navbar" aria-label="Navegación principal">
+      <a class="logo" href="#inicio" aria-label="Ir al inicio de DICOL">
+        <img src="assets/images/dicol-logo.webp" alt="Logo DICOL" />
+        <span>DICOL</span>
+      </a>
+      <nav aria-label="Accesos del portal">
+        <ul class="nav-links">
+          <li><a href="#herramientas">Herramientas</a></li>
+          <li><a href="#contacto">Contacto</a></li>
+        </ul>
+      </nav>
+      <button class="nav-button nav-button--logout" data-logout type="button">Cerrar sesión</button>
+    </header>
+
+    <main>
+      <section class="hero hero--portal" id="inicio" aria-labelledby="portal-title">
+        <div class="hero-content">
+          <p class="eyebrow">Portal interno</p>
+          <h1 id="portal-title">Portal administrativo DICOL</h1>
+          <p class="hero-summary">Accede a las herramientas de gestión y seguimiento de DICOL.</p>
+          <a class="btn-primary" href="#herramientas">Ver herramientas</a>
+        </div>
+      </section>
+
+      <section class="tools" id="herramientas" aria-labelledby="tools-title">
+        <div class="tools__heading">
+          <p class="eyebrow">Herramientas</p>
+          <h2 id="tools-title">Herramientas disponibles</h2>
+        </div>
+        <div class="tool-grid">
+          <article class="tool-card">
+            <span class="tool-card__number" aria-hidden="true">01</span>
+            <h3>Legalización de gastos</h3>
+            <a class="tool-card__link" href="legalizacion-gastos.html">Abrir módulo <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="tool-card">
+            <span class="tool-card__number" aria-hidden="true">02</span>
+            <h3>Solicitud de viáticos</h3>
+            <a class="tool-card__link" href="assets/templates/SOLICITUD%20DE%20%20VIATICOS.XLSX" download>Descargar formato <span aria-hidden="true">↓</span></a>
+          </article>
+          <article class="tool-card tool-card--accent">
+            <span class="tool-card__number" aria-hidden="true">03</span>
+            <h3>Gestión de rebates</h3>
+            <a class="tool-card__link" href="rebates.html">Abrir módulo <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer id="contacto">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-logo">DICOL <span>ADMIN</span></div>
+          <p>Portal interno de Drone Innovation COL.</p>
+        </div>
+        <div>
+          <h2>Accesos</h2>
+          <p><a href="legalizacion-gastos.html">Legalización de gastos</a><br /><a href="assets/templates/SOLICITUD%20DE%20%20VIATICOS.XLSX" download>Solicitud de viáticos</a><br /><a href="rebates.html">Gestión de rebates</a></p>
+        </div>
+      </div>
+      <div class="copyright">© 2026 DICOL. Todos los derechos reservados.</div>
+    </footer>
+    <script type="module" src="assets/scripts/auth/logout.js"></script>
+  </body>
+</html>
