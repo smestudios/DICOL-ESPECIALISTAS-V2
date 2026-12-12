@@ -92,9 +92,12 @@ function fillDepartmentSelect(select, includeAll=false) {
 }
 function fillMunicipalitySelect(select,deptCode,includeAll=false) {
   const value=select.value;
-  const list=municipalities.filter(m=>!deptCode||m.dept===deptCode);
-  select.disabled=!deptCode && !includeAll;
-  select.innerHTML=(includeAll?'<option value="">Todos los municipios</option>':'<option value="">Selecciona municipio</option>')+
+  const list=deptCode?municipalities.filter(m=>m.dept===deptCode):[];
+  select.disabled=!deptCode;
+  const placeholder=deptCode
+    ?(includeAll?"Todos los municipios":"Selecciona municipio")
+    :"Selecciona primero un departamento";
+  select.innerHTML='<option value="">'+placeholder+'</option>'+
     list.map(m=>'<option value="'+escapeHtml(m.code)+'">'+escapeHtml(m.muni)+'</option>').join("");
   select.value=list.some(m=>m.code===value)?value:"";
 }
