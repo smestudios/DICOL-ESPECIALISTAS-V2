@@ -52,14 +52,16 @@ function selectedPartnerName(id) {
     mapPoints.find(p=>p.partnerId===id || p.ally===id)?.ally || "";
 }
 function normalizeText(value) {
-  return clean(value).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toUpperCase().trim();
+  return clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim();
 }
+
 function normalizeDivipola(value) {
-  const digits=clean(value).replace(/\\D/g,"");
+  const digits=clean(value).replace(/\D/g,"");
   if(digits.length===1) return digits.padStart(2,"0");
   if(digits.length===4) return digits.padStart(5,"0");
   return digits;
 }
+
 function territoryInfo(row) {
   const rawCode=row.codigo_divipola || row.divipola || row.cod_dane_mpio || row.codgeo || row.code || "";
   const code=normalizeDivipola(rawCode);
@@ -106,6 +108,7 @@ function filteredLocationRows() {
 function filteredLocationPoints() {
   const f=currentFilters();
   const rows=mapPoints.filter(p=>{
+    if(!apiReady && p.status!=="CONFIRMADA") return false;
     const info=territoryInfo(p);
     return (!f.dept || info.deptCode===f.dept) &&
       (!f.muni || info.muniCode===f.muni) &&
@@ -114,6 +117,7 @@ function filteredLocationPoints() {
   });
   return rows.filter(p=>number(p.x)!==null&&number(p.y)!==null);
 }
+
 function filteredSales() {
   const f=currentFilters();
   if(!["all","sales"].includes(f.type)) return [];
