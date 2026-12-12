@@ -6,7 +6,7 @@ export const DICOL_CONFIG = Object.freeze({
   apiVersion: "1.3",
   // URL /exec del Apps Script unido al nuevo Google Sheets del VISOR.
   // Pegue aquí la URL de la implementación una vez creado el libro nuevo.
-  visorAppsScriptUrl: "",
+  visorAppsScriptUrl: "https://script.google.com/macros/s/AKfycbyjdTjiI9m3Vr13ASuUxxRuuSBIp2YvmiPqBLClJxEeF3PIyjHZle6OwA6KSugHGJl4/exec",
   visorApiVersion: "1.5",
   // URL /exec del proyecto independiente "LEGALIZACIONES DE GASTOS".
   legalizacionesAppsScriptUrl:
