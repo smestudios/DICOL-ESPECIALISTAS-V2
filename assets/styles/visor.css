@@ -39,7 +39,7 @@
 #visorMap .leaflet-control-zoom a:hover{background:#173321;color:#fff}
 #visorMap .leaflet-control-attribution{background:#050805e8;color:#789982;font-size:9px}
 #visorMap .leaflet-control-attribution a{color:#8cdaa0}
-.territory-label.leaflet-tooltip{padding:2px 5px;border:0;border-radius:4px;background:#050805b8;box-shadow:none;color:#d7f6df;font:700 10px Arial,sans-serif;text-shadow:0 1px 3px #000,1px 0 2px #000;white-space:nowrap}
+.territory-label.leaflet-tooltip{padding:2px 5px;border:1px solid #1c6035aa;border-radius:4px;background:#030704d9;box-shadow:0 2px 8px #0009;color:#d7f6df;font:700 var(--territory-label-size,10px) Arial,sans-serif;letter-spacing:.1px;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
 .territory-label.leaflet-tooltip:before{display:none}
 .map-legend{display:flex;align-items:center;gap:15px;flex-wrap:wrap;padding:11px 2px 0;color:#a9b7ac;font-size:10px}
 .map-legend span{display:inline-flex;align-items:center;gap:7px}
