@@ -29,51 +29,85 @@
       <div>
         <p class="eyebrow">DICOL · VISOR AGROCOMERCIAL</p>
         <h1>Territorio, aliados y operación comercial</h1>
-        <p>Visualiza puntos de distribución, ventas y demostraciones por departamento, municipio, periodo y responsable.</p>
+        <p>Explora la cobertura comercial por departamento y municipio. El mapa muestra únicamente los límites administrativos y sus nombres.</p>
       </div>
-      <div class="visor-connection">
-        <span class="status-indicator" id="apiDot"></span>
-        <div><strong id="apiStatus">Cargando visor territorial…</strong><small id="apiDetail">Consultando capas geográficas de UPRA.</small></div>
+      <div class="visor-hero-actions">
+        <div class="visor-connection">
+          <span class="status-indicator" id="apiDot"></span>
+          <div><strong id="apiStatus">Cargando visor territorial…</strong><small id="apiDetail">Consultando capas geográficas de UPRA.</small></div>
+        </div>
+        <button id="openDataManager" class="visor-manage-button" type="button"><span>＋</span> Gestionar datos</button>
       </div>
     </header>
 
-    <section class="visor-kpis" aria-label="Resumen territorial">
-      <article><span>Aliados con ubicación</span><strong id="kpiAllies">0</strong><small>Ubicaciones de tienda visibles</small></article>
-      <article><span>Ventas por ubicar</span><strong id="kpiSalesPending">459</strong><small>Registros SELL THROUGH iniciales</small></article>
-      <article><span>Actividades por ubicar</span><strong id="kpiActivitiesPending">314</strong><small>Demostraciones y certificaciones</small></article>
-      <article><span>Registros en el mapa</span><strong id="kpiMapPoints">0</strong><small>Según los filtros seleccionados</small></article>
+    <section class="visor-kpis" aria-label="Resumen del territorio filtrado">
+      <article><span>Aliados / sedes ubicadas</span><strong id="kpiAllies">0</strong><small>Según filtros seleccionados</small></article>
+      <article><span>Ventas del territorio</span><strong id="kpiSalesPending">0</strong><small>Registros con ubicación territorial</small></article>
+      <article><span>Actividades del territorio</span><strong id="kpiActivitiesPending">0</strong><small>Demostraciones y certificaciones</small></article>
+      <article><span>Registros asociados</span><strong id="kpiMapPoints">0</strong><small>Aliados, ventas y actividades</small></article>
     </section>
 
     <section class="visor-filter-panel" aria-label="Filtros del visor">
-      <div class="visor-filter-heading"><div><p class="eyebrow">EXPLORACIÓN TERRITORIAL</p><h2>Filtros</h2></div><button id="resetFilters" class="visor-ghost-button" type="button">Limpiar filtros</button></div>
-      <div class="visor-filter-grid">
-        <label>Departamento<select id="filterDepartment"><option value="">Todos los departamentos</option></select></label>
-        <label>Municipio<select id="filterMunicipality" disabled><option value="">Todos los municipios</option></select></label>
-        <label>Aliado<select id="filterPartner"><option value="">Todos los aliados</option></select></label>
-        <label>Año<select id="filterYear"><option value="">Todos los años</option><option>2025</option><option>2026</option><option>2027</option></select></label>
-        <label>Trimestre<select id="filterQuarter"><option value="">Todos</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></label>
-        <label>Contenido del mapa<select id="filterType"><option value="all">Todo</option><option value="allies">Puntos de aliados</option><option value="sales">Ventas</option><option value="activities">Demostraciones / certificaciones</option></select></label>
+      <div class="visor-filter-heading">
+        <div><p class="eyebrow">EXPLORACIÓN TERRITORIAL</p><h2>Filtros de consulta</h2></div>
+        <button id="resetFilters" class="visor-ghost-button" type="button">Restablecer</button>
       </div>
+      <div class="visor-filter-grid">
+        <div class="filter-group filter-group-territory">
+          <span class="filter-group-title">Territorio</span>
+          <label>Departamento<select id="filterDepartment"><option value="">Todos los departamentos</option></select></label>
+          <label>Municipio<select id="filterMunicipality" disabled><option value="">Todos los municipios</option></select></label>
+        </div>
+        <div class="filter-group">
+          <span class="filter-group-title">Actividad comercial</span>
+          <label>Aliado<select id="filterPartner"><option value="">Todos los aliados</option></select></label>
+          <label>Tipo de registro<select id="filterType"><option value="all">Todos</option><option value="allies">Aliados / sedes</option><option value="sales">Ventas</option><option value="activities">Demostraciones / certificaciones</option></select></label>
+        </div>
+        <div class="filter-group filter-group-period">
+          <span class="filter-group-title">Periodo</span>
+          <label>Año<select id="filterYear"><option value="">Todos los años</option><option>2025</option><option>2026</option><option>2027</option></select></label>
+          <label>Trimestre<select id="filterQuarter"><option value="">Todos los trimestres</option><option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option></select></label>
+        </div>
+      </div>
+      <p class="filter-help">Selecciona un departamento para consultar sus municipios. También puedes hacer clic directamente sobre un polígono.</p>
     </section>
 
     <section class="visor-layout">
       <div class="visor-map-card">
-        <div class="visor-map-head"><div><p class="eyebrow">MAPA INTERACTIVO</p><h2>Ubicación geográfica</h2></div><div class="map-legend"><span><i class="legend-dot legend-ally"></i>Aliados</span><span><i class="legend-dot legend-sale"></i>Ventas</span><span><i class="legend-dot legend-activity"></i>Actividades</span></div></div>
-        <div id="visorMap" role="application" aria-label="Mapa interactivo de aliados, ventas y demostraciones"></div>
-        <div class="map-footnote">Capas administrativas: UPRA · Departamentos (7) y Municipios (8). Base cartográfica: OpenStreetMap.</div>
+        <div class="visor-map-head">
+          <div><p class="eyebrow">CAPA ADMINISTRATIVA · UPRA</p><h2>Departamentos y municipios</h2></div>
+          <span id="mapLevelTag" class="map-level-tag">Vista nacional · Departamentos</span>
+        </div>
+        <div id="visorMap" role="application" aria-label="Polígonos de departamentos y municipios de Colombia"></div>
+        <div class="map-footnote">Cartografía administrativa: UPRA. Sin mapa base, imágenes satelitales ni marcadores de puntos.</div>
       </div>
       <aside class="visor-side-card">
-        <div class="visor-side-head"><p class="eyebrow">RESULTADOS</p><h2 id="resultsHeading">Puntos visibles</h2><small id="resultsCount">0 ubicaciones</small></div>
-        <div id="resultsList" class="visor-results-list"><p class="empty-state">Cargando ubicaciones…</p></div>
-        <div class="visor-pending-box"><strong>Datos que requieren completar</strong><p id="pendingDetail">Las ventas y actividades históricas aparecen como pendientes mientras se agrega la ubicación real de cada operación.</p></div>
+        <div class="visor-side-head"><p class="eyebrow">ÁREA DE CONSULTA</p><h2 id="territoryName">Colombia</h2><small id="territoryHint">Selecciona un departamento para ver sus municipios.</small></div>
+        <div class="visor-scope-card">
+          <span>Alcance actual</span>
+          <strong id="territoryScope">32 departamentos</strong>
+          <p id="territoryScopeDetail">Vista general del territorio nacional.</p>
+        </div>
+        <div class="visor-pending-box">
+          <strong>Calidad de la información</strong>
+          <p id="pendingDetail">Los registros sin departamento y municipio no se asignan a un territorio automáticamente. Deben completarse con información verificada.</p>
+        </div>
       </aside>
     </section>
 
-    <section class="visor-entry-section">
-      <div class="visor-entry-heading"><div><p class="eyebrow">ACTUALIZACIÓN DE INFORMACIÓN</p><h2>Completar datos territoriales</h2><p>Los registros nuevos deben llevar departamento, municipio y código DIVIPOLA. Las coordenadas X/Y son opcionales cuando no se conoce el punto exacto.</p></div></div>
-      <div id="apiFormNotice" class="visor-notice">Para guardar cambios, primero crea el nuevo Google Sheets a partir del Excel del VISOR, despliega el Apps Script y configura la URL /exec en <code>assets/scripts/config/dicol-config.js</code>.</div>
+    <dialog id="dataManagerDialog" class="visor-dialog" aria-labelledby="dataManagerTitle">
+      <div class="visor-dialog-head">
+        <div><p class="eyebrow">ADMINISTRACIÓN</p><h2 id="dataManagerTitle">Gestionar información territorial</h2><p>Abre únicamente el tipo de registro que necesitas crear o actualizar.</p></div>
+        <button class="visor-dialog-close" data-close-dialog type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div id="apiFormNotice" class="visor-notice">Para guardar cambios, conecta el Google Sheets del VISOR y habilita la API.</div>
+      <div class="visor-form-tabs" role="tablist" aria-label="Tipo de información">
+        <button type="button" class="is-active" data-form-target="activityForm" role="tab" aria-selected="true">Actividad</button>
+        <button type="button" data-form-target="saleForm" role="tab" aria-selected="false">Venta</button>
+        <button type="button" data-form-target="locationForm" role="tab" aria-selected="false">Punto de aliado</button>
+      </div>
       <div class="visor-form-grid">
-        <form id="activityForm" class="visor-form api-only">
+        <form id="activityForm" class="visor-form api-only is-active">
           <h3>Registrar demostración o actividad</h3>
           <label>Aliado<select name="aliado_id" class="partner-options" required><option value="">Selecciona aliado</option></select></label>
           <div class="form-two"><label>Tipo<select name="tipo_actividad" required><option value="DEMO_PEQUENA">Demostración pequeña</option><option value="DEMO_GRANDE">Demostración grande</option><option value="DJI_ACADEMY_JORNADA">Jornada DJI Academy</option><option value="PILOTO_CERTIFICADO">Piloto certificado</option><option value="VISITA_COMERCIAL">Visita comercial</option><option value="CAPACITACION">Capacitación</option><option value="PILOTO_DE_CAMPO">Piloto de campo</option><option value="OTRA">Otra</option></select></label><label>Fecha<input type="date" name="fecha" required /></label></div>
@@ -110,9 +144,9 @@
           <button class="visor-submit" type="submit">Guardar ubicación del aliado</button>
         </form>
       </div>
-    </section>
+    </dialog>
 
-    <footer class="visor-footer">DICOL · VISOR Agrocomercial · Las ubicaciones pendientes o candidatas no se representan como puntos confirmados.</footer>
+    <footer class="visor-footer">DICOL · VISOR Agrocomercial · Las ubicaciones pendientes no se asignan automáticamente a un municipio ni se muestran como puntos confirmados.</footer>
   </main>
   <script type="module" src="assets/scripts/modules/visor.js"></script>
   <script type="module" src="assets/scripts/auth/logout.js"></script>
