@@ -125,11 +125,18 @@ function filteredSales() {
   if(!["all","sales"].includes(f.type)) return [];
   return (appData.salesDetails||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchPeriod(r,f,"fecha_venta"));
 }
-function isDemoActivity(row) {
+function isSmallDemoActivity(row) {
   const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
-  return type.includes("DEMO_PEQUENA") || type.includes("DEMO_GRANDE") ||
-    type.includes("DEMOSTRACION PEQUENA") || type.includes("DEMOSTRACION GRANDE");
+  return type.includes("DEMO_PEQUENA") || type.includes("DEMOSTRACION PEQUENA");
 }
+function isLargeDemoActivity(row) {
+  const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
+  return type.includes("DEMO_GRANDE") || type.includes("DEMOSTRACION GRANDE");
+}
+function isDemoActivity(row) {
+  return isSmallDemoActivity(row)||isLargeDemoActivity(row);
+}
+
 function isDjiActivity(row) {
   const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
   return type.includes("DJI_ACADEMY") || type.includes("PILOTO_CERTIFICADO") ||
@@ -141,10 +148,13 @@ function filteredActivities() {
   return (appData.territorialActivities||[]).filter(r=>{
     if(!matchGeo(r,f)||!matchPartner(r,f)||!matchPeriod(r,f,"fecha")) return false;
     if(f.type==="demos") return isDemoActivity(r);
+    if(f.type==="demos_pequenas") return isSmallDemoActivity(r);
+    if(f.type==="demos_grandes") return isLargeDemoActivity(r);
     if(f.type==="dji") return isDjiActivity(r);
     return true;
   });
 }
+
 function addRowCoverage(codes,row) {
   const info=territoryInfo(row);
   if(info.deptCode) codes.add(info.deptCode);
@@ -161,7 +171,7 @@ function getCoverageCodes() {
     }
   }
   if(f.type==="all" || f.type==="sales") filteredSales().forEach(row=>addRowCoverage(codes,row));
-  if(["all","activities","demos","dji"].includes(f.type)) {
+  if(["all","activities","demos","demos_pequenas","demos_grandes","dji"].includes(f.type)) {
     filteredActivities().forEach(row=>addRowCoverage(codes,row));
   }
   return codes;
