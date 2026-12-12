@@ -100,11 +100,13 @@ function matchPeriod(row,f,dateField) {
 }
 function filteredLocationRows() {
   const f=currentFilters();
-  const rows=apiReady
+  let rows=apiReady
     ? (appData.partnerLocations||[]).filter(r=>bool(r.visible_en_mapa))
     : INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
+  if(apiReady && !rows.length) rows=INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
   return rows.filter(r=>matchGeo(r,f)&&matchPartner(r,f));
 }
+
 function filteredLocationPoints() {
   const f=currentFilters();
   const rows=mapPoints.filter(p=>{
@@ -433,11 +435,12 @@ async function loadApiData() {
       territorialPending:data.territorialPending||[]
     };
     apiReady=true;
-    mapPoints=appData.partnerLocations.filter(r=>bool(r.visible_en_mapa)).map(r=>({
+    const loadedMapPoints=appData.partnerLocations.filter(r=>bool(r.visible_en_mapa)).map(r=>({
       id:r.id,partnerId:r.aliado_id,ally:r.aliado||r.nombre_punto,name:r.nombre_punto,
       dept:r.departamento,muni:r.municipio,divipola:r.codigo_divipola,
       x:number(r.longitud_X),y:number(r.latitud_Y),status:r.estado_ubicacion
     })).filter(p=>p.x!==null&&p.y!==null);
+    mapPoints=loadedMapPoints.length?loadedMapPoints:INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
     document.querySelectorAll(".api-only input,.api-only select,.api-only textarea,.api-only button").forEach(el=>el.disabled=false);
     setStatus("Conectado al Google Sheets del VISOR","Datos territoriales cargados desde Apps Script · API "+API_VERSION,"ready");
   } catch(error) {
@@ -517,7 +520,7 @@ function wireDataManager() {
   });
 }
 function wireFilters() {
-  ["#filterDepartment","#filterMunicipality","#filterPartner","#filterYear","#filterQuarter","#filterType"].forEach(sel=>
+  ["#filterPartner","#filterYear","#filterQuarter","#filterType"].forEach(sel=>
     $(sel).addEventListener("change",refreshTerritory)
   );
   $("#resetFilters").addEventListener("click",()=>{
