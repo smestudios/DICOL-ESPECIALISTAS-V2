@@ -133,3 +133,42 @@
 .territory-source-links{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:12px;padding-top:9px;border-top:1px solid #ffffff12;font-size:8px;color:#7f9184}
 .territory-source-links a{color:#9fddb0;text-decoration:underline;text-underline-offset:2px}
 .territory-source-links a:hover{color:#d8f7e0}
+
+
+/* Tablero gráfico inspirado en las barras y comparativos de la presentación regional */
+.visor-charts-section{margin-top:18px;padding:22px;border:1px solid var(--line);border-radius:16px;background:#080d09}
+.visor-charts-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:16px}
+.visor-charts-heading .eyebrow{margin-bottom:6px;font-size:9px;letter-spacing:2px}
+.visor-charts-heading h2{margin:0 0 6px;font-size:21px}
+.visor-charts-heading p:not(.eyebrow){margin:0;color:#92a095;font-size:11px;line-height:1.5}
+.visor-charts-period{padding:7px 10px;border:1px solid #285a38;border-radius:7px;background:#0e1c12;color:#b4d9be;font-size:9px;white-space:nowrap}
+.visor-charts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.visor-chart-card{min-width:0;padding:17px 18px;border:1px solid #ffffff16;border-radius:12px;background:#0a120c}
+.visor-chart-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:7px}
+.visor-chart-card-head .eyebrow{margin-bottom:5px;color:#5cc77c;font-size:8px;letter-spacing:1.5px}
+.visor-chart-card-head h3{margin:0;color:#e2f0e5;font-size:14px;line-height:1.3}
+.visor-chart-unit{padding:5px 7px;border:1px solid #ffffff18;border-radius:5px;color:#98ad9d;font-size:8px;white-space:nowrap}
+.visor-chart-note{min-height:29px;margin:0 0 13px;color:#839387;font-size:9px;line-height:1.45}
+.dicol-chart-list{display:flex;flex-direction:column;gap:11px;min-height:48px}
+.dicol-chart-row{min-width:0}
+.dicol-chart-row-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:5px}
+.dicol-chart-row-head span{min-width:0;color:#d0ded3;font-size:10px;line-height:1.3;overflow-wrap:anywhere}
+.dicol-chart-row-head strong{flex:0 0 auto;color:#e4f5e8;font-size:10px;font-weight:700;white-space:nowrap}
+.dicol-chart-track{height:10px;overflow:hidden;border-radius:2px;background:#1a2b1e;box-shadow:inset 0 1px 2px #0008}
+.dicol-chart-track i{display:block;height:100%;min-width:0;border-radius:2px;background:linear-gradient(90deg,#16884a,#39df79);box-shadow:0 1px 5px #24c76645}
+.dicol-chart-row small{display:block;margin-top:4px;color:#7f9083;font-size:8px;line-height:1.4}
+.dicol-chart-legend{display:flex;flex-wrap:wrap;gap:9px 15px;margin-bottom:10px;color:#9eafa2;font-size:8px}
+.dicol-chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.dicol-chart-legend i{display:inline-block;width:9px;height:9px;border-radius:2px}
+.legend-demo{background:#29c66d}.legend-pilot{background:#7da6c5}
+.dicol-dual-row{padding:8px 0;border-bottom:1px solid #ffffff10}
+.dicol-dual-row:last-child{border-bottom:0}
+.dicol-dual-row>strong{display:block;margin-bottom:6px;color:#d0ded3;font-size:10px}
+.dicol-dual-line{display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;gap:9px;margin-top:5px}
+.dicol-dual-line>span{color:#91a094;font-size:8px;white-space:nowrap}
+.dicol-dual-line .dicol-chart-track{height:8px}
+.dicol-chart-track i.demo-bar{background:#29c66d}
+.dicol-chart-track i.pilot-bar{background:#7da6c5}
+.visor-charts-footnote{margin:15px 1px 0;padding-top:12px;border-top:1px solid #ffffff12;color:#718075;font-size:9px;line-height:1.5}
+@media(max-width:850px){.visor-charts-grid{grid-template-columns:1fr}.visor-charts-heading{align-items:flex-start;flex-direction:column}}
+@media(max-width:560px){.visor-charts-section{padding:15px 12px}.visor-chart-card{padding:14px 12px}.dicol-dual-line{grid-template-columns:90px minmax(0,1fr)}}
