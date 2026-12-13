@@ -627,6 +627,8 @@ function renderTerritoryAnalytics() {
     $("#statCultivatedArea").textContent="—";
     $("#statPastureArea").textContent="—";
     $("#statPastureMosaic").textContent="—";
+    $("#statPastureBreakdown").textContent="Pastos limpios · arbolados · enmalezados";
+    $("#statDataStatus").textContent="Esperando la cartografía territorial para calcular estadísticas.";
     $("#statCropList").innerHTML='<p class="territory-empty">Selecciona un departamento o municipio para consultar sus estadísticas. Pasa el mouse sobre cualquier polígono para ver su resumen.</p>';
     $("#statAnimalSpecies").innerHTML='La base pecuaria municipal de UPRA requiere una conexión independiente; no se muestran cantidades estimadas.';
     return;
