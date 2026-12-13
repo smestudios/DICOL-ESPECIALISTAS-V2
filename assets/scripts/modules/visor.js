@@ -617,6 +617,150 @@ function renderCropList(crops,limit=10) {
     '<li><span>'+escapeHtml(crop.name)+'</span><strong>'+formatTerritoryNumber(crop.areaSown)+' ha</strong><small>Cosechada: '+formatTerritoryNumber(crop.areaHarvested)+' ha · Producción: '+formatTerritoryNumber(crop.production)+' t · Rendimiento: '+(crop.yieldTPerHa===null?'—':formatTerritoryNumber(crop.yieldTPerHa,2)+' t/ha')+'</small></li>'
   ).join("")+'</ol>';
 }
+
+function visibleTerritoryRecords() {
+  const f=currentFilters(),records=[];
+  if(!territoryLayer) return records;
+  territoryLayer.eachLayer(layer=>{
+    const props=layer.feature?.properties||{};
+    const code=featureTerritoryCode(layer.feature,activeTerritoryLevel);
+    const deptCode=activeTerritoryLevel==="department"?code:normalizeDivipola(props.cod_depart);
+    if(f.dept && deptCode!==f.dept) return;
+    if(f.muni && code!==f.muni) return;
+    const metrics=territoryMetricsFromLayer(layer,activeTerritoryLevel);
+    const name=activeTerritoryLevel==="department"
+      ?(props.nombre||selectedDepartmentName(code)||"Departamento")
+      :(props.municipio||props.nombre||selectedMunicipalityName(code)||"Municipio");
+    records.push({...metrics,name});
+  });
+  return records;
+}
+function renderHorizontalChart(targetId,items,unit="ha",emptyText="No hay datos disponibles para graficar.") {
+  const target=$("#"+targetId);
+  if(!target) return;
+  const valid=(items||[]).filter(item=>Number.isFinite(Number(item.value))&&Number(item.value)>=0);
+  if(!valid.length) {
+    target.innerHTML='<p class="territory-empty">'+escapeHtml(emptyText)+'</p>';
+    return;
+  }
+  const ordered=valid.slice().sort((a,b)=>Number(b.value)-Number(a.value)).slice(0,10);
+  const max=Math.max(...ordered.map(item=>Number(item.value)),1);
+  target.innerHTML=ordered.map(item=>{
+    const width=Math.max(0,Math.min(100,Number(item.value)/max*100));
+    return '<div class="dicol-chart-row">'+
+      '<div class="dicol-chart-row-head"><span>'+escapeHtml(item.label)+'</span><strong>'+escapeHtml(item.display??(formatTerritoryNumber(item.value)+' '+unit))+'</strong></div>'+
+      '<div class="dicol-chart-track"><i style="width:'+width.toFixed(2)+'%"></i></div>'+
+      (item.detail?'<small>'+escapeHtml(item.detail)+'</small>':"")+
+    '</div>';
+  }).join("");
+}
+function renderDualBarChart(targetId,items) {
+  const target=$("#"+targetId);
+  if(!target) return;
+  const valid=(items||[]).filter(item=>(item.demos||0)+(item.pilots||0)>0);
+  if(!valid.length) {
+    target.innerHTML='<p class="territory-empty">No hay demostraciones o certificaciones registradas para los filtros actuales.</p>';
+    return;
+  }
+  const max=Math.max(1,...valid.flatMap(item=>[item.demos||0,item.pilots||0]));
+  const rows=valid.slice().sort((a,b)=>(b.demos||0)-(a.demos||0)).slice(0,8);
+  target.innerHTML='<div class="dicol-chart-legend"><span><i class="legend-demo"></i> Demostraciones</span><span><i class="legend-pilot"></i> Pilotos certificados</span></div>'+
+    rows.map(item=>{
+      const demoWidth=Math.max(0,Math.min(100,(item.demos||0)/max*100));
+      const pilotWidth=Math.max(0,Math.min(100,(item.pilots||0)/max*100));
+      return '<div class="dicol-dual-row"><strong>'+escapeHtml(item.label)+'</strong>'+
+        '<div class="dicol-dual-line"><span>Demos · '+formatTerritoryNumber(item.demos||0)+'</span><div class="dicol-chart-track"><i class="demo-bar" style="width:'+demoWidth.toFixed(2)+'%"></i></div></div>'+
+        '<div class="dicol-dual-line"><span>Pilotos · '+formatTerritoryNumber(item.pilots||0)+'</span><div class="dicol-chart-track"><i class="pilot-bar" style="width:'+pilotWidth.toFixed(2)+'%"></i></div></div>'+
+      '</div>';
+    }).join("");
+}
+function getChartSalesRows() {
+  const f=currentFilters();
+  return (appData.salesDetails||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchPeriod(row,f,"fecha_venta"));
+}
+function getChartActivityRows() {
+  const f=currentFilters();
+  return (appData.territorialActivities||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchPeriod(row,f,"fecha"));
+}
+function chartSalesByPartner() {
+  const grouped=new Map();
+  getChartSalesRows().forEach(row=>{
+    const id=clean(row.aliado_id)||clean(row.nombre_aliado_origen)||clean(row.aliado)||"Sin aliado identificado";
+    if(!grouped.has(id)) grouped.set(id,{label:selectedPartnerName(id)||clean(row.nombre_aliado_origen)||clean(row.aliado)||id,value:0,units:0,records:0});
+    const item=grouped.get(id);
+    const qty=number(row.cantidad)||0;
+    let amount=number(row.valor_total_cop);
+    if(amount===null) {
+      const unit=number(row.valor_unitario_cop);
+      amount=unit===null?null:unit*qty;
+    }
+    if(amount!==null) item.value+=amount;
+    item.units+=qty;item.records+=1;
+  });
+  return [...grouped.values()].map(item=>({
+    label:item.label,value:item.value,
+    display:item.value>0?"$"+formatTerritoryNumber(item.value/1000000,1)+" M":"Sin valor registrado",
+    detail:formatTerritoryNumber(item.units)+" equipos · "+formatTerritoryNumber(item.records)+" registros"
+  })).filter(item=>item.value>0);
+}
+function chartActivitiesByPartner() {
+  const grouped=new Map();
+  getChartActivityRows().forEach(row=>{
+    const id=clean(row.aliado_id)||clean(row.aliado)||"Sin aliado identificado";
+    if(!grouped.has(id)) grouped.set(id,{label:selectedPartnerName(id)||clean(row.aliado)||id,demos:0,pilots:0});
+    const item=grouped.get(id);
+    if(isDemoActivity(row)) item.demos+=number(row.cantidad)||1;
+    const certified=number(row.pilotos_certificados);
+    if(certified!==null) item.pilots+=certified;
+    else if(normalizeText(row.tipo_actividad).includes("PILOTO_CERTIFICADO")) item.pilots+=number(row.cantidad)||1;
+  });
+  return [...grouped.values()];
+}
+function renderTerritoryCharts(metrics) {
+  if(!metrics) {
+    ["territoryCompareChart","cropAreaChart","cropProductionChart","landUseChart","partnerRevenueChart","allyActivityChart"].forEach(id=>renderHorizontalChart(id,[]));
+    return;
+  }
+  const f=currentFilters(),territories=visibleTerritoryRecords();
+  const compareTitle=$("#territoryCompareTitle"),compareNote=$("#territoryCompareNote");
+  let compareItems=[];
+  if(f.muni) {
+    if(compareTitle) compareTitle.textContent="Superficies del municipio seleccionado";
+    if(compareNote) compareNote.textContent="Porcentaje de referencia respecto al área total. Los indicadores pueden superponerse y no se suman entre sí.";
+    const total=metrics.areaTotalHa||0;
+    compareItems=[
+      {label:"Frontera agrícola",value:total>0&&metrics.frontierHa!==null?metrics.frontierHa/total*100:null,display:metrics.frontierHa===null?"Sin dato":formatTerritoryNumber(metrics.frontierHa/Math.max(total,1)*100,1)+" %"},
+      {label:"Área sembrada EVA",value:total>0&&metrics.cultivatedHa!==null?metrics.cultivatedHa/total*100:null,display:metrics.cultivatedHa===null?"Sin dato":formatTerritoryNumber(metrics.cultivatedHa/Math.max(total,1)*100,1)+" %"},
+      {label:"Pastos IDEAM",value:total>0&&metrics.pastureHa!==null?metrics.pastureHa/total*100:null,display:metrics.pastureHa===null?"Sin dato":formatTerritoryNumber(metrics.pastureHa/Math.max(total,1)*100,1)+" %"}
+    ];
+  } else {
+    if(compareTitle) compareTitle.textContent=f.dept?"Área cultivada por municipio":"Área cultivada por departamento";
+    if(compareNote) compareNote.textContent="Comparación de superficie reportada por EVA para los territorios visibles.";
+    compareItems=territories.map(item=>({label:item.name,value:item.cultivatedHa,display:formatTerritoryArea(item.cultivatedHa),detail:"Frontera agrícola: "+formatTerritoryArea(item.frontierHa)}));
+  }
+  renderHorizontalChart("territoryCompareChart",compareItems,"%", "UPRA/EVA aún no tiene cifras suficientes para esta comparación.");
+  const cropArea=metrics.crops.map(crop=>({
+    label:crop.name,value:crop.areaSown,display:formatTerritoryArea(crop.areaSown),
+    detail:"Cosechada: "+formatTerritoryArea(crop.areaHarvested)+" · Producción: "+formatTerritoryNumber(crop.production)+" t"
+  }));
+  renderHorizontalChart("cropAreaChart",cropArea,"ha","No hay cultivos registrados para esta selección.");
+  const cropProduction=metrics.crops.map(crop=>({
+    label:crop.name,value:crop.production,display:formatTerritoryNumber(crop.production)+" t",
+    detail:"Área sembrada: "+formatTerritoryArea(crop.areaSown)+" · Rendimiento: "+(crop.yieldTPerHa===null?"—":formatTerritoryNumber(crop.yieldTPerHa,2)+" t/ha")
+  }));
+  renderHorizontalChart("cropProductionChart",cropProduction,"t","No hay datos de producción disponibles para esta selección.");
+  const pastureItems=[
+    {label:"Pastos limpios",value:metrics.cleanPastureHa,display:formatTerritoryArea(metrics.cleanPastureHa)},
+    {label:"Pastos arbolados",value:metrics.treePastureHa,display:formatTerritoryArea(metrics.treePastureHa)},
+    {label:"Pastos enmalezados",value:metrics.weedyPastureHa,display:formatTerritoryArea(metrics.weedyPastureHa)},
+    {label:"Mosaicos con pastos y cultivos",value:metrics.pastureMosaicHa,display:formatTerritoryArea(metrics.pastureMosaicHa)}
+  ];
+  renderHorizontalChart("landUseChart",pastureItems,"ha","La capa de coberturas no devolvió superficies de pastos.");
+  const revenue=chartSalesByPartner();
+  renderHorizontalChart("partnerRevenueChart",revenue,"COP","Conecta Google Sheets o selecciona un periodo con ventas registradas.");
+  renderDualBarChart("allyActivityChart",chartActivitiesByPartner());
+}
+
 function renderTerritoryAnalytics() {
   const panel=$("#territoryAnalytics");
   if(!panel) return;
@@ -631,6 +775,7 @@ function renderTerritoryAnalytics() {
     $("#statDataStatus").textContent="Esperando la cartografía territorial para calcular estadísticas.";
     $("#statCropList").innerHTML='<p class="territory-empty">Selecciona un departamento o municipio para consultar sus estadísticas. Pasa el mouse sobre cualquier polígono para ver su resumen.</p>';
     $("#statAnimalSpecies").innerHTML='La base pecuaria municipal de UPRA requiere una conexión independiente; no se muestran cantidades estimadas.';
+    renderTerritoryCharts(null);
     return;
   }
   $("#statTotalArea").textContent=formatTerritoryArea(metrics.areaTotalHa);
@@ -644,6 +789,7 @@ function renderTerritoryAnalytics() {
     ?pastureParts.map(item=>item[0]+": "+formatTerritoryArea(item[1])).join(" · ")
     :"Desglose de coberturas no disponible";
   $("#statCropList").innerHTML=renderCropList(metrics.crops,10);
+  renderTerritoryCharts(metrics);
   const stateText=territorialStats.errors.length
     ?"Algunas fuentes no respondieron: "+territorialStats.errors.join(" · ")
     :"EVA "+EVA_REFERENCE_YEAR+" · frontera agrícola UPRA · coberturas IDEAM 2024.";
@@ -854,6 +1000,7 @@ async function loadApiData() {
   }
   renderPartnerOptions();
   updateSummary();
+  updateTerritoryAnalytics();
 }
 function renderPartnerOptions() {
   const partners=appData.partners.length?appData.partners:INITIAL_POINTS.map(p=>({id:p.ally,nombre:p.ally}));
