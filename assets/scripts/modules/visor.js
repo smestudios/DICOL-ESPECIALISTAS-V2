@@ -419,7 +419,7 @@ function cropSummary(rows) {
     item.areaHarvested+=number(row.area_cosechada)??0;
     item.production+=number(row.produccion)??0;
   });
-  return [...byCrop.values()].sort((a,b)=>b.areaSown-a.areaSown);
+  return [...byCrop.values()].map(item=>({...item,yieldTPerHa:item.areaHarvested>0?item.production/item.areaHarvested:null})).sort((a,b)=>b.areaSown-a.areaSown);
 }
 function groupEVAByCode(rows,codeField) {
   const grouped=new Map();
@@ -550,7 +550,7 @@ function sumCropLists(cropLists) {
     item.areaHarvested+=crop.areaHarvested||0;
     item.production+=crop.production||0;
   }));
-  return [...combined.values()].sort((a,b)=>b.areaSown-a.areaSown);
+  return [...combined.values()].map(item=>({...item,yieldTPerHa:item.areaHarvested>0?item.production/item.areaHarvested:null})).sort((a,b)=>b.areaSown-a.areaSown);
 }
 function territoryMetricsFromLayer(layer,level) {
   const feature=layer.feature||{},properties=feature.properties||{};
@@ -570,6 +570,9 @@ function territoryMetricsFromLayer(layer,level) {
     productionT:evaMap.has(code)?evaMap.get(code).reduce((sum,c)=>sum+(c.production||0),0):null,
     pastureHa:number(pasture.pastureHa),
     pastureMosaicHa:number(pasture.pastureMosaicHa),
+    cleanPastureHa:number(pasture.cleanPastureHa),
+    treePastureHa:number(pasture.treePastureHa),
+    weedyPastureHa:number(pasture.weedyPastureHa),
     crops:evaMap.get(code)||[]
   };
 }
@@ -586,6 +589,9 @@ function aggregateTerritoryMetrics(records) {
     productionT:sumField("productionT"),
     pastureHa:sumField("pastureHa"),
     pastureMosaicHa:sumField("pastureMosaicHa"),
+    cleanPastureHa:sumField("cleanPastureHa"),
+    treePastureHa:sumField("treePastureHa"),
+    weedyPastureHa:sumField("weedyPastureHa"),
     crops:sumCropLists(records.map(item=>item.crops))
   };
 }
@@ -608,7 +614,7 @@ function currentTerritoryMetrics() {
 function renderCropList(crops,limit=10) {
   if(!crops||!crops.length) return '<p class="territory-empty">No hay registros EVA disponibles para esta selección.</p>';
   return '<ol class="territory-crop-list">'+crops.slice(0,limit).map(crop=>
-    '<li><span>'+escapeHtml(crop.name)+'</span><strong>'+formatTerritoryNumber(crop.areaSown)+' ha</strong><small>'+formatTerritoryNumber(crop.production)+' t</small></li>'
+    '<li><span>'+escapeHtml(crop.name)+'</span><strong>'+formatTerritoryNumber(crop.areaSown)+' ha</strong><small>Cosechada: '+formatTerritoryNumber(crop.areaHarvested)+' ha · Producción: '+formatTerritoryNumber(crop.production)+' t · Rendimiento: '+(crop.yieldTPerHa===null?'—':formatTerritoryNumber(crop.yieldTPerHa,2)+' t/ha')+'</small></li>'
   ).join("")+'</ol>';
 }
 function renderTerritoryAnalytics() {
@@ -630,6 +636,11 @@ function renderTerritoryAnalytics() {
   $("#statCultivatedArea").textContent=formatTerritoryArea(metrics.cultivatedHa);
   $("#statPastureArea").textContent=formatTerritoryArea(metrics.pastureHa);
   $("#statPastureMosaic").textContent=formatTerritoryArea(metrics.pastureMosaicHa);
+  const pastureParts=[["Limpios",metrics.cleanPastureHa],["Arbolados",metrics.treePastureHa],["Enmalezados",metrics.weedyPastureHa]]
+    .filter(item=>item[1]!==null&&item[1]!==undefined);
+  $("#statPastureBreakdown").textContent=pastureParts.length
+    ?pastureParts.map(item=>item[0]+": "+formatTerritoryArea(item[1])).join(" · ")
+    :"Desglose de coberturas no disponible";
   $("#statCropList").innerHTML=renderCropList(metrics.crops,10);
   const stateText=territorialStats.errors.length
     ?"Algunas fuentes no respondieron: "+territorialStats.errors.join(" · ")
@@ -655,7 +666,7 @@ function renderTerritoryHoverCard(layer,level) {
       '<div><span>Pastos IDEAM 2024</span><b>'+formatTerritoryArea(metrics.pastureHa)+'</b></div>'+
     '</div>'+
     '<div class="territory-hover-section"><span>Principales cultivos</span><ol>'+cropsHtml+'</ol></div>'+
-    '<div class="territory-hover-foot">Especies pecuarias: base municipal pendiente de conectar.</div>'+
+    '<div class="territory-hover-foot">Pastos: limpios '+formatTerritoryArea(metrics.cleanPastureHa)+' · arbolados '+formatTerritoryArea(metrics.treePastureHa)+' · enmalezados '+formatTerritoryArea(metrics.weedyPastureHa)+'. Inventario de especies pecuarias: base UPRA pendiente de integrar.</div>'+
   '</div>';
 }
 function bindTerritoryHover(layer,level) {
