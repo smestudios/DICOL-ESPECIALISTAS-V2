@@ -85,3 +85,46 @@
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#0b160e;color:#eaf5ec;border:1px solid #28583a;box-shadow:0 8px 28px #0009}
 .leaflet-popup-content{margin:11px 13px;font:12px Arial,sans-serif}
 .leaflet-popup-close-button{color:#9ac9a4!important}
+
+
+/* Estadísticas agropecuarias y fichas emergentes por territorio */
+.visor-layout{grid-template-columns:minmax(0,1fr) 370px}
+.visor-territory-analytics{margin-top:15px;padding-top:15px;border-top:1px solid var(--line)}
+.territory-analytics-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.territory-analytics-heading h3{margin:0;font-size:15px;line-height:1.25}
+.territory-analytics-heading .eyebrow{margin-bottom:5px;font-size:9px;letter-spacing:1.6px}
+.territory-period{padding:5px 7px;border:1px solid #31583c;border-radius:6px;color:#b9e8c5;background:#102117;font-size:9px;white-space:nowrap}
+.territory-data-status{margin:0 0 10px;color:#8f9e92;font-size:9px;line-height:1.45}
+.territory-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.territory-stat-grid article{min-width:0;padding:10px;border:1px solid #ffffff16;border-radius:9px;background:#0b140d}
+.territory-stat-grid span,.territory-stat-grid small{display:block;color:#9eafa2;font-size:9px;line-height:1.35}
+.territory-stat-grid strong{display:block;margin:5px 0;color:#e0f7e5;font-size:17px;line-height:1.15;letter-spacing:-.35px;overflow-wrap:anywhere}
+.territory-stat-grid small{font-size:8px;color:#75877a}
+.territory-mosaic-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:9px 10px;border:1px solid #ffffff14;border-radius:8px;background:#090f0a;color:#9ca99e;font-size:9px}
+.territory-mosaic-line strong{color:#d5eedb;font-size:11px;white-space:nowrap}
+.territory-stat-section{margin-top:13px;padding-top:11px;border-top:1px solid #ffffff15}
+.territory-stat-section h4{margin:0 0 8px;color:#dceee0;font-size:11px;letter-spacing:.2px}
+.territory-crop-list{display:flex;flex-direction:column;gap:0;margin:0;padding:0;list-style:none}
+.territory-crop-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:7px 0;border-bottom:1px solid #ffffff10}
+.territory-crop-list li:last-child{border-bottom:0}
+.territory-crop-list li span{color:#cbd8ce;font-size:10px;line-height:1.3}
+.territory-crop-list li strong{color:#a9edbb;font-size:10px;font-weight:700;white-space:nowrap}
+.territory-crop-list li small{grid-column:1/-1;color:#78897c;font-size:8px}
+.territory-stat-section p{margin:0;color:#98a79b;font-size:9px;line-height:1.55}
+.territory-stat-section a{color:#9be8b1;text-decoration:underline;text-underline-offset:2px}
+.territory-empty{margin:0;padding:7px 0;color:#859489;font-size:9px;line-height:1.5}
+.territory-hover-card.leaflet-tooltip{max-width:min(320px,78vw);padding:0;border:1px solid #35e875;border-radius:10px;background:#050b07f5;box-shadow:0 12px 34px #000d;color:#eef8f0;white-space:normal;pointer-events:none}
+.territory-hover-card.leaflet-tooltip:before{display:none}
+.territory-hover-content{width:285px;max-width:calc(78vw - 24px);padding:12px 13px}
+.territory-hover-title{display:block;margin-bottom:9px;color:#a9f0bb;font-size:13px;letter-spacing:.2px}
+.territory-hover-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.territory-hover-grid div{min-width:0;padding:7px;border:1px solid #ffffff17;border-radius:7px;background:#0d190f}
+.territory-hover-grid span,.territory-hover-section>span{display:block;color:#97ab9b;font-size:8px;line-height:1.3}
+.territory-hover-grid b{display:block;margin-top:4px;color:#f0f8f1;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.territory-hover-section{margin-top:9px;padding-top:8px;border-top:1px solid #ffffff18}
+.territory-hover-section ol{display:flex;flex-direction:column;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.territory-hover-section li{display:flex;justify-content:space-between;gap:8px;color:#d4e4d8;font-size:9px}
+.territory-hover-section li b{color:#a9edbb;font-size:9px;white-space:nowrap}
+.territory-hover-foot{margin-top:9px;padding-top:7px;border-top:1px solid #ffffff15;color:#84968a;font-size:8px;line-height:1.35}
+@media(max-width:1100px){.visor-layout{grid-template-columns:1fr}.visor-side-card{min-height:250px}.visor-pending-box{margin-top:15px}}
+@media(max-width:720px){.territory-hover-content{width:260px}.territory-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
