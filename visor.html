@@ -124,6 +124,68 @@
       </aside>
     </section>
 
+    <section class="visor-charts-section" id="visorCharts" aria-label="Gráficos estadísticos del territorio">
+      <div class="visor-charts-heading">
+        <div>
+          <p class="eyebrow">LECTURA VISUAL · DICOL</p>
+          <h2>Estadísticas en gráficos</h2>
+          <p>Comparaciones territoriales, cultivos y resultados comerciales según los filtros seleccionados.</p>
+        </div>
+        <span class="visor-charts-period">Fuentes oficiales + registros DICOL</span>
+      </div>
+      <div class="visor-charts-grid">
+        <article class="visor-chart-card">
+          <div class="visor-chart-card-head">
+            <div><p class="eyebrow">COMPARACIÓN TERRITORIAL</p><h3 id="territoryCompareTitle">Área cultivada por departamento</h3></div>
+            <span class="visor-chart-unit">ha / %</span>
+          </div>
+          <p class="visor-chart-note" id="territoryCompareNote">Comparación de superficie reportada por EVA para los territorios visibles.</p>
+          <div id="territoryCompareChart" class="dicol-chart-list"><p class="territory-empty">Cargando estadísticas territoriales…</p></div>
+        </article>
+        <article class="visor-chart-card">
+          <div class="visor-chart-card-head">
+            <div><p class="eyebrow">RANKING AGRÍCOLA</p><h3>Top 10 cultivos por área sembrada</h3></div>
+            <span class="visor-chart-unit">ha</span>
+          </div>
+          <p class="visor-chart-note">Superficie sembrada reportada en EVA para el territorio seleccionado.</p>
+          <div id="cropAreaChart" class="dicol-chart-list"><p class="territory-empty">Esperando datos EVA…</p></div>
+        </article>
+        <article class="visor-chart-card">
+          <div class="visor-chart-card-head">
+            <div><p class="eyebrow">PRODUCCIÓN AGRÍCOLA</p><h3>Producción por cultivo</h3></div>
+            <span class="visor-chart-unit">toneladas</span>
+          </div>
+          <p class="visor-chart-note">Producción reportada; el rendimiento se presenta como toneladas por hectárea cosechada.</p>
+          <div id="cropProductionChart" class="dicol-chart-list"><p class="territory-empty">Esperando datos EVA…</p></div>
+        </article>
+        <article class="visor-chart-card">
+          <div class="visor-chart-card-head">
+            <div><p class="eyebrow">COBERTURA DEL SUELO</p><h3>Pastos y mosaicos</h3></div>
+            <span class="visor-chart-unit">ha</span>
+          </div>
+          <p class="visor-chart-note">Pastos limpios, arbolados y enmalezados se separan de los mosaicos con cultivos.</p>
+          <div id="landUseChart" class="dicol-chart-list"><p class="territory-empty">Esperando datos IDEAM…</p></div>
+        </article>
+        <article class="visor-chart-card">
+          <div class="visor-chart-card-head">
+            <div><p class="eyebrow">RESULTADO COMERCIAL</p><h3>Facturación por aliado</h3></div>
+            <span class="visor-chart-unit">millones COP</span>
+          </div>
+          <p class="visor-chart-note">Ventas registradas en el seguimiento DICOL. Se aplican territorio, aliado y periodo.</p>
+          <div id="partnerRevenueChart" class="dicol-chart-list"><p class="territory-empty">Conectando registros comerciales…</p></div>
+        </article>
+        <article class="visor-chart-card">
+          <div class="visor-chart-card-head">
+            <div><p class="eyebrow">DESARROLLO DE CANAL</p><h3>Demostraciones y pilotos por aliado</h3></div>
+            <span class="visor-chart-unit">registros</span>
+          </div>
+          <p class="visor-chart-note">Conteos derivados de las actividades registradas. No equivale a cursos Academy ni asistentes.</p>
+          <div id="allyActivityChart" class="dicol-chart-list"><p class="territory-empty">Conectando actividades DICOL…</p></div>
+        </article>
+      </div>
+      <p class="visor-charts-footnote">Los gráficos responden a los filtros de departamento, municipio, aliado y periodo. Los valores no disponibles se muestran como ausencia de datos y no como cero. Las cifras de valor bruto de cosecha no se estiman hasta disponer de precios y rendimientos validados para cada cultivo.</p>
+    </section>
+
     <dialog id="dataManagerDialog" class="visor-dialog" aria-labelledby="dataManagerTitle">
       <div class="visor-dialog-head">
         <div><p class="eyebrow">ADMINISTRACIÓN</p><h2 id="dataManagerTitle">Gestionar información territorial</h2><p>Abre únicamente el tipo de registro que necesitas crear o actualizar.</p></div>
