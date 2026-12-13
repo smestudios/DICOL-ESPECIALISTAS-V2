@@ -638,7 +638,7 @@ function visibleTerritoryRecords() {
 function renderHorizontalChart(targetId,items,unit="ha",emptyText="No hay datos disponibles para graficar.") {
   const target=$("#"+targetId);
   if(!target) return;
-  const valid=(items||[]).filter(item=>Number.isFinite(Number(item.value))&&Number(item.value)>=0);
+  const valid=(items||[]).filter(item=>item.value!==null&&item.value!==undefined&&Number.isFinite(Number(item.value))&&Number(item.value)>=0);
   if(!valid.length) {
     target.innerHTML='<p class="territory-empty">'+escapeHtml(emptyText)+'</p>';
     return;
