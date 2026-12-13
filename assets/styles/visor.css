@@ -128,3 +128,8 @@
 .territory-hover-foot{margin-top:9px;padding-top:7px;border-top:1px solid #ffffff15;color:#84968a;font-size:8px;line-height:1.35}
 @media(max-width:1100px){.visor-layout{grid-template-columns:1fr}.visor-side-card{min-height:250px}.visor-pending-box{margin-top:15px}}
 @media(max-width:720px){.territory-hover-content{width:260px}.territory-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.territory-pasture-breakdown{margin:7px 2px 0;color:#829488;font-size:8px;line-height:1.45}
+.territory-source-links{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:12px;padding-top:9px;border-top:1px solid #ffffff12;font-size:8px;color:#7f9184}
+.territory-source-links a{color:#9fddb0;text-decoration:underline;text-underline-offset:2px}
+.territory-source-links a:hover{color:#d8f7e0}
