@@ -114,7 +114,7 @@ function matchGeo(row,f) {
   return (!f.dept || info.deptCode===f.dept) &&
     (!f.muni || info.muniCode===f.muni);
 }
-function matchSpecialist(row,f) { return !f.specialist || clean(row.especialista_id||"")===f.specialist; }
+function matchSpecialist(row,f) { if(!f.specialist)return true;const id=clean(row.especialista_id||appData.partners.find(p=>p.id===clean(row.aliado_id||row.partnerId))?.especialista_id||"");return id===f.specialist; }
 function matchPartner(row,f) {
   return !f.partner || clean(row.aliado_id || row.partnerId)===f.partner ||
     normalizeText(row.aliado || row.nombre || row.ally)===normalizeText(selectedPartnerName(f.partner));
@@ -131,7 +131,7 @@ function filteredLocationRows() {
     ? (appData.partnerLocations||[]).filter(r=>bool(r.visible_en_mapa))
     : INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
   if(apiReady && !rows.length) rows=INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
-  return rows.filter(r=>matchGeo(r,f)&&matchPartner(r,f));
+  return rows.filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchSpecialist(r,f));
 }
 
 function filteredLocationPoints() {
@@ -758,11 +758,11 @@ function renderDualBarChart(targetId,items) {
 }
 function getChartSalesRows() {
   const f=currentFilters();
-  return (appData.salesDetails||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchPeriod(row,f,"fecha_venta"));
+  return (appData.salesDetails||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchSpecialist(row,f)&&matchPeriod(row,f,"fecha_venta")&&matchCrop(row,f));
 }
 function getChartActivityRows() {
   const f=currentFilters();
-  return (appData.territorialActivities||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchPeriod(row,f,"fecha"));
+  return (appData.territorialActivities||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchSpecialist(row,f)&&matchPeriod(row,f,"fecha")&&matchCrop(row,f));
 }
 function chartSalesByPartner() {
   const grouped=new Map();
