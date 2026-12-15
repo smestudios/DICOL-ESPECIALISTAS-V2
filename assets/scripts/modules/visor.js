@@ -237,7 +237,7 @@ function mapMetricValue(feature) {
   if(activeMapMetric==="pasture") return metrics.pastureHa;
   if(activeMapMetric==="crop") return (metrics.crops||[]).find(c=>normalizeText(c.name)===normalizeText($("#mapCrop")?.value||""))?.areaSown ?? null;
   const f=currentFilters();
-  const rows=activeMapMetric==="sales"?getChartSalesRows():activeMapMetric==="demos"?getChartActivityRows().filter(isDemoActivity):filteredLocationRows();
+  const rows=activeMapMetric==="sales"?getChartSalesRows():activeMapMetric==="demos"?getChartActivityRows().filter(isDemoActivity):filteredLocationRows().filter(row=>validCoordinates(row.latitud_Y,row.longitud_X));
   return rows.reduce((sum,row)=>{
     const info=territoryInfo(row),rowCode=activeTerritoryLevel==="department"?info.deptCode:info.muniCode;
     if(rowCode!==code) return sum;
@@ -1296,6 +1296,8 @@ function wireFilters() {
     $("#filterYear").value="";$("#filterQuarter").value="";$("#filterType").value="all";$("#filterCrop").value="";
     $("#mapDetailLevel").value="auto";$("#mapMetric").value="coverage";$("#mapCrop").value="";$("#mapCrop").hidden=true;
     $("#toggleSalesLayer").checked=false;$("#toggleDemosLayer").checked=false;activeMapMetric="coverage";
+    if($("#timelineFrom"))$("#timelineFrom").value="";
+    if($("#timelineTo"))$("#timelineTo").value="";
     refreshTerritory();
   });
 }
