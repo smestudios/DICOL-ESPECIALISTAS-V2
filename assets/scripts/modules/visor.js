@@ -854,7 +854,9 @@ function renderTerritoryAnalytics() {
   const stateText=territorialStats.errors.length
     ?"Algunas fuentes no respondieron: "+territorialStats.errors.join(" · ")
     :"EVA "+EVA_REFERENCE_YEAR+" · frontera agrícola UPRA · coberturas IDEAM 2024.";
-  $("#statDataStatus").textContent=stateText;
+  $("#statDataStatus").textContent=($("#mapDetailLevel")?.value||"auto")!=="auto"
+    ?"Geometría rural seleccionada; los indicadores mostrados siguen siendo municipales. "+stateText
+    :stateText;
   if(f.muni) $("#statAnimalSpecies").innerHTML='Inventario pecuario por especie: consulta pendiente de conectar la <a href="'+EVA_LIVESTOCK_FILE+'" target="_blank" rel="noopener">Base Pecuaria UPRA 2019–2025</a>.';
   else $("#statAnimalSpecies").innerHTML='La base pecuaria municipal de UPRA se publicará aquí al conectar la <a href="'+EVA_LIVESTOCK_FILE+'" target="_blank" rel="noopener">Base Pecuaria 2019–2025</a>. No se asignan inventarios departamentales a municipios.';
 }
@@ -1044,9 +1046,9 @@ function initMap() {
 async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDetailLevel")?.value||"auto"){
   if(!map||!ruralTerritoryLayer||request!==territoryRequest)return;
   ruralTerritoryLayer.clearLayers();activeRuralSource=null;const f=currentFilters();
-  const fallback=()=>{if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);renderMapLegend();};
+  const fallback=()=>{if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);const bounds=territoryLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.06),{maxZoom:currentFilters().muni?10:currentFilters().dept?8:5});drawTerritoryLabels();renderMapLegend();};
   if(mode==="auto"){fallback();return;}
-  if(!f.muni){fallback();$("#territoryHint").textContent="Selecciona primero un municipio para consultar el detalle rural.";$ ("#mapLevelTag").textContent="Detalle rural · selecciona municipio";$("#mapLegendContent").innerHTML="<strong>Selecciona un municipio</strong><div class='map-legend-range'><span>El detalle rural requiere una selección municipal.</span></div>";return;}
+  if(!f.muni){fallback();$("#territoryHint").textContent="Selecciona primero un municipio para consultar el detalle rural.";$("#mapLevelTag").textContent="Detalle rural · selecciona municipio";$("#mapLegendContent").innerHTML="<strong>Selecciona un municipio</strong><div class='map-legend-range'><span>El detalle rural requiere una selección municipal.</span></div>";return;}
   let endpoint,where,label,sourceUrl,outFields;
   if(mode==="vereda"&&f.dept==="76"){
     endpoint="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4/query";
@@ -1166,6 +1168,7 @@ function wireForm(id,action,fields=[]) {
       await callApi(action,data);
       form.reset();
       await loadApiData();
+      if(map) await drawTerritory();
       $("#dataManagerDialog").close();
       setStatus("Registro guardado","La información se actualizó correctamente en el Google Sheets del VISOR.","ready");
     } catch(error){setStatus("No se pudo guardar",error.message,"error");}
