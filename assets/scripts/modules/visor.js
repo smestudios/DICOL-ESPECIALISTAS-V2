@@ -27,6 +27,7 @@ let municipalities = [];
 let appData = {partners:[],specialists:[],partnerLocations:[],salesDetails:[],territorialActivities:[],territorialPending:[]};
 let apiReady = false;
 let territoryRequest = 0;
+let lastMapExtentKey = "";
 let currentTerritoryFeatures = [];
 let hoverTerritoryTooltip = null;
 let evaDepartmentLoads = new Map();
@@ -1002,11 +1003,13 @@ async function drawPartnerMarkers() {
 }
 async function drawTerritory(){
   if(!map||!territoryLayer)return;
-  const request=++territoryRequest,mode=$("#mapDetailLevel")?.value||"auto";
+  const request=++territoryRequest,mode=$("#mapDetailLevel")?.value||"auto",filters=currentFilters();
+  const viewKey=[mode,filters.dept,filters.muni].join("|"),fitMap=viewKey!==lastMapExtentKey;
   if(ruralTerritoryLayer){ruralTerritoryLayer.clearLayers();if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);}
   if(hoverTerritoryTooltip)map.removeLayer(hoverTerritoryTooltip);hoverTerritoryTooltip=null;
   try{
     const {features,level}=await queryTerritory();if(request!==territoryRequest)return;
+    lastMapExtentKey=viewKey;
     activeTerritoryLevel=level;activeCoverageCodes=getCoverageCodes();territoryLayer.clearLayers();currentTerritoryFeatures=features;
     if(!features.length){if(map.hasLayer(territoryLayer))territoryLayer.remove();$("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección.";await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();return;}
     const geoFeatures=features.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
@@ -1017,11 +1020,11 @@ async function drawTerritory(){
     if(request!==territoryRequest)return;
     if(mode==="auto"){
       if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);
-      const bounds=territoryLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.06),{maxZoom:currentFilters().muni?10:currentFilters().dept?8:5});
+      const bounds=territoryLayer.getBounds();if(fitMap&&bounds.isValid())map.fitBounds(bounds.pad(.06),{maxZoom:currentFilters().muni?10:currentFilters().dept?8:5});
       drawTerritoryLabels();
     }else{
       if(map.hasLayer(territoryLayer))map.removeLayer(territoryLayer);
-      await drawRuralTerritoryLayer(request,mode);
+      await drawRuralTerritoryLayer(request,mode,fitMap);
     }
   }catch(error){
     if(request!==territoryRequest)return;
@@ -1059,10 +1062,10 @@ function initMap() {
   drawTerritory();
 }
 
-async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDetailLevel")?.value||"auto"){
+async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDetailLevel")?.value||"auto",fitMap=true){
   if(!map||!ruralTerritoryLayer||request!==territoryRequest)return;
   ruralTerritoryLayer.clearLayers();activeRuralSource=null;const f=currentFilters();
-  const fallback=()=>{if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);const bounds=territoryLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.06),{maxZoom:currentFilters().muni?10:currentFilters().dept?8:5});drawTerritoryLabels();renderMapLegend();};
+  const fallback=()=>{if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);const bounds=territoryLayer.getBounds();if(fitMap&&bounds.isValid())map.fitBounds(bounds.pad(.06),{maxZoom:currentFilters().muni?10:currentFilters().dept?8:5});drawTerritoryLabels();renderMapLegend();};
   if(mode==="auto"){fallback();return;}
   if(!f.muni){fallback();$("#territoryHint").textContent="Selecciona primero un municipio para consultar el detalle rural.";$("#mapLevelTag").textContent="Detalle rural · selecciona municipio";$("#mapLegendContent").innerHTML="<strong>Selecciona un municipio</strong><div class='map-legend-range'><span>El detalle rural requiere una selección municipal.</span></div>";return;}
   let endpoint,where,label,sourceUrl,outFields;
@@ -1092,7 +1095,7 @@ async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDeta
         .bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(municipality)+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year)).addTo(ruralTerritoryLayer);
     });
     if(request!==territoryRequest)return;if(map.hasLayer(territoryLayer))map.removeLayer(territoryLayer);ruralTerritoryLayer.addTo(map);
-    const bounds=ruralTerritoryLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.05),{maxZoom:11});
+    const bounds=ruralTerritoryLayer.getBounds();if(fitMap&&bounds.isValid())map.fitBounds(bounds.pad(.05),{maxZoom:11});
     $("#mapLevelTag").textContent="Vista rural · "+features.length+" polígonos";
     $("#territoryHint").textContent="Detalle rural consultado desde cartografía local. Los indicadores del panel siguen siendo municipales; no se distribuyen entre veredas o corregimientos.";
     $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div><div class='map-legend-range'><a href='"+escapeHtml(sourceUrl)+"' target='_blank' rel='noopener'>Consultar servicio de origen</a></div>";
