@@ -997,6 +997,10 @@ async function drawPartnerMarkers() {
 }
 async function drawTerritory() {
   if(!map||!territoryLayer) return;
+  if($("#mapDetailLevel") && $("#mapDetailLevel").value==="auto") {
+    if(ruralTerritoryLayer && map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
+    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
+  }
   if($("#mapDetailLevel") && $("#mapDetailLevel").value!=="auto") { await drawRuralTerritoryLayer(); return; }
   const request=++territoryRequest;
   try {
@@ -1091,6 +1095,8 @@ async function drawRuralTerritoryLayer() {
   }
   const f=currentFilters();
   if(!f.muni) {
+    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
+    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
     $("#territoryHint").textContent="Selecciona primero un municipio para consultar su detalle rural.";
     return;
   }
@@ -1106,6 +1112,8 @@ async function drawRuralTerritoryLayer() {
     label="Corregimientos · cartografía SIG3 de Santiago de Cali";
     sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Sig3_Angelica_WFL1/FeatureServer/6";
   } else {
+    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
+    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
     $("#territoryHint").textContent=mode==="vereda"
       ?"La capa veredal local conectada cubre municipios del Valle del Cauca con fuente distinta de DANE. Se irán incorporando otros municipios al validar sus POT/EOT."
       :"La capa de corregimientos conectada corresponde a Santiago de Cali. Se añadirán otros municipios al validar sus acuerdos y cartografía local.";
