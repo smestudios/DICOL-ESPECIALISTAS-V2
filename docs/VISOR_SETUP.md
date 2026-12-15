@@ -21,7 +21,7 @@ VISOR usa tres grupos de fuentes públicas para calcular estadísticas territori
 
 4. **IDEAM – Cobertura de la tierra 2024**
    - Servicio: `https://visualizador.ideam.gov.co/gisserver/rest/services/Estado_Cobertura_Tierra/MapServer/10`
-   - El campo de clasificación es `categoria`: 231 (pastos limpios), 232 (pastos arbolados), 233 (pastos enmalezados).
+   - El campo de clasificación consultado es `codigo` (alias “Codigo cobertura”): 231 (pastos limpios), 232 (pastos arbolados), 233 (pastos enmalezados). El servicio también publica un campo distinto llamado `categoria`; no se usa para filtrar los códigos de cobertura.
    - Mosaicos separados: categorías 242, 243 y 244. No se suman al indicador de pastos/potreros para evitar confundir coberturas mixtas con áreas de pasto puro.
 
 ## Qué muestra el mapa
