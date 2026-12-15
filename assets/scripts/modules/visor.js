@@ -611,6 +611,7 @@ async function loadTerritorialBaseStats() {
   });
   territorialStats.loaded=true;
   updateTerritoryAnalytics();
+  refreshMapTheme();
 }
 function sumCropLists(cropLists) {
   const combined=new Map();
@@ -910,12 +911,20 @@ async function loadMunicipalityStatsForCurrentDepartment(departmentCode) {
   try {
     await loadEVAMunicipalitySummary(departmentCode);
     updateTerritoryAnalytics();
+    refreshMapTheme();
   } catch(error) {
     if(!territorialStats.errors.some(item=>item.startsWith("EVA municipal"))) {
       territorialStats.errors.push("EVA municipal: "+error.message);
     }
     updateTerritoryAnalytics();
   }
+}
+function refreshMapTheme() {
+  if(!territoryLayer||!currentTerritoryFeatures.length) return;
+  const features=currentTerritoryFeatures.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
+  prepareMapColorScale(features);
+  territoryLayer.setStyle(feature=>territoryStyle(feature));
+  renderMapLegend();
 }
 function updateTerritoryAnalytics() {
   renderTerritoryAnalytics();
