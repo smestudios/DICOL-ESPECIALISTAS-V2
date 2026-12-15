@@ -76,10 +76,10 @@
       <div class="visor-map-card">
         <div class="visor-map-head">
           <div><p class="eyebrow">CAPA ADMINISTRATIVA · UPRA</p><h2>Departamentos y municipios</h2></div>
-          <span id="mapLevelTag" class="map-level-tag">Vista nacional · Departamentos</span>
+          <div class="map-head-tools"><label for="mapMetric">Colorear por</label><select id="mapMetric"><option value="coverage">Cobertura del filtro</option><option value="cultivated">Área sembrada EVA</option><option value="harvested">Área cosechada EVA</option><option value="production">Producción agrícola EVA</option><option value="frontier">Frontera agrícola UPRA</option><option value="pasture">Pastos IDEAM</option><option value="sales">Valor de ventas DICOL</option><option value="demos">Demostraciones DICOL</option><option value="allies">Puntos de aliados</option></select><span id="mapLevelTag" class="map-level-tag">Vista nacional · Departamentos</span></div>
         </div>
         <div id="visorMap" role="application" aria-label="Polígonos de departamentos y municipios de Colombia"></div>
-        <div class="map-legend"><span><i class="legend-coverage"></i> Cobertura del filtro activo</span><span><i class="legend-no-coverage"></i> Sin registros del filtro</span><span><img src="assets/images/visor/aliado-pin.svg" alt="" /> Punto de aliado</span></div><div class="map-footnote">Cartografía administrativa: UPRA · Polígono verde = al menos un registro territorial que coincide con los filtros.</div>
+        <div class="map-legend" id="mapLegend"><div id="mapLegendContent"><strong>Cobertura del filtro</strong><div class="map-legend-ramp"><i style="background:#e5e7eb"></i><i style="background:#cbd5e1"></i><i style="background:#86efac"></i><i style="background:#22c55e"></i><i style="background:#15803d"></i><i class="map-no-data"></i></div><div class="map-legend-range"><span>Sin registros</span><span>Mayor intensidad</span><span>Sin dato</span></div></div><span class="map-legend-ally"><img src="assets/images/visor/aliado-pin.svg" alt="" /> Punto de aliado</span></div><div class="map-footnote">Cartografía administrativa: UPRA. Los colores representan el indicador seleccionado; gris oscuro significa sin dato disponible.</div>
       </div>
       <aside class="visor-side-card">
         <div class="visor-side-head"><p class="eyebrow">ÁREA DE CONSULTA</p><h2 id="territoryName">Colombia</h2><small id="territoryHint">Selecciona un departamento para ver sus municipios.</small></div>
