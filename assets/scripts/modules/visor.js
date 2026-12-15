@@ -519,15 +519,26 @@ function groupEVAByCode(rows,codeField) {
 }
 async function fetchEVAQuery(query) {
   const params=new URLSearchParams(query);
-  const response=await fetch(EVA_AGRICULTURE_API+"?"+params.toString(),{mode:"cors",credentials:"omit"});
-  if(!response.ok) throw new Error("Base EVA respondió "+response.status);
-  const data=await response.json();
-  if(!Array.isArray(data)) throw new Error(data.message||"La base EVA no devolvió registros válidos.");
-  return data;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),30000);
+  try {
+    const response=await fetch(EVA_AGRICULTURE_API+"?"+params.toString(),{mode:"cors",credentials:"omit",signal:controller.signal});
+    if(!response.ok) throw new Error("Base EVA respondió "+response.status);
+    let data;
+    try { data=await response.json(); }
+    catch(_) { throw new Error("La base EVA no devolvió JSON válido."); }
+    if(!Array.isArray(data)) throw new Error(data.message||"La base EVA no devolvió registros válidos.");
+    return data;
+  } catch(error) {
+    if(error.name==="AbortError") throw new Error("La consulta EVA superó el tiempo límite de 30 segundos.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 async function loadEVADepartmentSummary() {
   const query={
-    "$select":"c_digo_dane_departamento,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
+    "$select":"c_digo_dane_departamento,departamento,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
     "$where":"a_o="+EVA_REFERENCE_YEAR,
     "$group":"c_digo_dane_departamento,departamento,cultivo",
     "$limit":"50000"
@@ -541,7 +552,7 @@ async function loadEVAMunicipalitySummary(departmentCode) {
   if(evaDepartmentLoads.has(code)) return evaDepartmentLoads.get(code);
   const request=(async()=>{
     const query={
-      "$select":"c_digo_dane_municipio,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
+      "$select":"c_digo_dane_municipio,municipio,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
       "$where":"a_o="+EVA_REFERENCE_YEAR+" AND c_digo_dane_departamento='"+code+"'",
       "$group":"c_digo_dane_municipio,municipio,cultivo",
       "$limit":"50000"
