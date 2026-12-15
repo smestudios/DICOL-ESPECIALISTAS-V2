@@ -892,9 +892,11 @@ function renderTerritoryAnalytics() {
   const stateText=territorialStats.errors.length
     ?"Algunas fuentes no respondieron: "+territorialStats.errors.join(" · ")
     :"EVA "+EVA_REFERENCE_YEAR+" · frontera agrícola UPRA · coberturas IDEAM 2024.";
-  $("#statDataStatus").textContent=($("#mapDetailLevel")?.value||"auto")!=="auto"
-    ?"Geometría rural seleccionada; los indicadores mostrados siguen siendo municipales. "+stateText
-    :stateText;
+  const detailMode=($("#mapDetailLevel")?.value||"auto")!=="auto";
+  const parentScope=f.muni?"Los indicadores corresponden al municipio seleccionado; no se distribuyen entre unidades rurales."
+    :f.dept?"Los indicadores corresponden al agregado del departamento seleccionado; no se distribuyen entre unidades rurales."
+    :"Los indicadores corresponden al agregado nacional; no se distribuyen entre unidades rurales.";
+  $("#statDataStatus").textContent=detailMode?parentScope+" "+stateText:stateText;
   if(f.muni) $("#statAnimalSpecies").innerHTML='Inventario pecuario por especie: consulta pendiente de conectar la <a href="'+EVA_LIVESTOCK_FILE+'" target="_blank" rel="noopener">Base Pecuaria UPRA 2019–2025</a>.';
   else $("#statAnimalSpecies").innerHTML='La base pecuaria municipal de UPRA se publicará aquí al conectar la <a href="'+EVA_LIVESTOCK_FILE+'" target="_blank" rel="noopener">Base Pecuaria 2019–2025</a>. No se asignan inventarios departamentales a municipios.';
 }
