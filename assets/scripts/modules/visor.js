@@ -256,7 +256,8 @@ function prepareMapColorScale(features) {
 }
 function mapColorForValue(value) {
   const palette=MAP_PALETTES[activeMapMetric]||MAP_PALETTES.coverage;
-  if(value===null||value===undefined||!Number.isFinite(Number(value))||Number(value)<=0) return "#27313a";
+  if(value===null||value===undefined||!Number.isFinite(Number(value))) return "#27313a";
+  if(Number(value)<=0) return palette[0];
   if(activeMapMetric==="coverage") return palette[4];
   const min=activeMapScale.min,max=activeMapScale.max;
   const ratio=max>min?(Number(value)-min)/(max-min):1;
@@ -269,7 +270,8 @@ function renderMapLegend() {
   const palette=MAP_PALETTES[activeMapMetric]||MAP_PALETTES.coverage;
   const values=[...activeMapValues.values()].filter(v=>v>0);
   const min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):0;
-  const fmt=value=>activeMapMetric==="sales"?"$"+formatTerritoryNumber(value/1000000,1)+" M":formatTerritoryNumber(value,activeMapMetric==="production"?0:1)+(activeMapMetric==="coverage"?" territorios":activeMapMetric==="sales"?"":"");
+  const fmt=value=>activeMapMetric==="sales"?"$"+formatTerritoryNumber(value/1000000,1)+" M":formatTerritoryNumber(value,activeMapMetric==="production"?0:1);
+  if(activeMapMetric==="coverage") { target.innerHTML="<strong>"+escapeHtml(label)+"</strong><div class=\"map-legend-ramp\"><i style=\"background:"+palette[0]+"\"></i><i style=\"background:"+palette[4]+"\"></i><i class=\"map-no-data\"></i></div><div class=\"map-legend-range\"><span>Sin registros</span><span>Con registros</span><span>Sin dato</span></div>"; return; }
   target.innerHTML='<strong>'+escapeHtml(label)+'</strong><div class="map-legend-ramp">'+palette.map(color=>'<i style="background:'+color+'"></i>').join("")+'<i class="map-no-data"></i></div><div class="map-legend-range"><span>'+escapeHtml(fmt(min))+'</span><span>'+escapeHtml(fmt(max))+'</span><span>Sin dato</span></div>';
 }
 function territoryStyle(feature) {
