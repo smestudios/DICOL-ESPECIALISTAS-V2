@@ -17,9 +17,6 @@ El visor solo consulta el municipio seleccionado. Si la capa no cubre el municip
 
 EVA, frontera agrícola UPRA e IDEAM se consultan al nivel municipal/departamental. No se distribuyen sus superficies, cultivos, producción o coberturas entre veredas o corregimientos. En las vistas rurales, el panel identifica expresamente que las cifras disponibles siguen siendo municipales.
 
-## Provincias y subregiones
-
-
 
 ## Exclusión de cartografía rural DANE
 
