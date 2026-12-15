@@ -19,6 +19,9 @@ const INITIAL_POINTS = [{"id":"UBI-0003","ally":"SERVIINOVA","name":"SERVIINOVA"
 const $ = (selector) => document.querySelector(selector);
 let map, territoryLayer, partnerMarkerLayer, allyMarkerIcon;
 let activeCoverageCodes = new Set();
+let activeMapValues = new Map();
+let activeMapMetric = "coverage";
+let activeMapScale = {min:0,max:0};
 let activeTerritoryLevel = "department";
 let departments = [];
 let municipalities = [];
@@ -202,17 +205,85 @@ function featureTerritoryCode(feature,level) {
     ?(p.cod_depart||p.codgeo)
     :(p.cod_dane_mpio||p.codgeo));
 }
+const MAP_PALETTES = {
+  coverage:["#e5e7eb","#cbd5e1","#86efac","#22c55e","#15803d"],
+  cultivated:["#fff7bc","#fec44f","#fe9929","#ec7014","#cc4c02"],
+  harvested:["#eff3ff","#bdd7e7","#6baed6","#3182bd","#08519c"],
+  production:["#f2f0f7","#cbc9e2","#9e9ac8","#756bb1","#54278f"],
+  frontier:["#f2f0f7","#dadaeb","#bcbddc","#9e9ac8","#6a51a3"],
+  pasture:["#edf8e9","#bae4b3","#74c476","#31a354","#006d2c"],
+  sales:["#fff1f2","#fda4af","#fb7185","#e11d48","#9f1239"],
+  demos:["#ecfeff","#a5f3fc","#22d3ee","#0891b2","#155e75"],
+  allies:["#f0fdfa","#99f6e4","#2dd4bf","#0d9488","#115e59"]
+};
+const MAP_METRIC_LABELS = {
+  coverage:"Cobertura del filtro",cultivated:"Área sembrada EVA",harvested:"Área cosechada EVA",
+  production:"Producción agrícola EVA",frontier:"Frontera agrícola UPRA",pasture:"Superficie en pastos IDEAM",
+  sales:"Valor de ventas DICOL",demos:"Demostraciones DICOL",allies:"Puntos de aliados"
+};
+function mapMetricValue(feature) {
+  const code=featureTerritoryCode(feature,activeTerritoryLevel);
+  if(activeMapMetric==="coverage") return activeCoverageCodes.has(code)?1:0;
+  const metrics=territoryMetricsFromLayer({feature},activeTerritoryLevel);
+  if(activeMapMetric==="cultivated") return metrics.cultivatedHa;
+  if(activeMapMetric==="harvested") return metrics.harvestedHa;
+  if(activeMapMetric==="production") return metrics.productionT;
+  if(activeMapMetric==="frontier") return metrics.frontierHa;
+  if(activeMapMetric==="pasture") return metrics.pastureHa;
+  const f=currentFilters();
+  const rows=activeMapMetric==="sales"?getChartSalesRows():activeMapMetric==="demos"?getChartActivityRows().filter(isDemoActivity):filteredLocationRows();
+  return rows.reduce((sum,row)=>{
+    const info=territoryInfo(row),rowCode=activeTerritoryLevel==="department"?info.deptCode:info.muniCode;
+    if(rowCode!==code) return sum;
+    if(activeMapMetric==="sales") {
+      const total=number(row.valor_total_cop);
+      const unit=number(row.valor_unitario_cop);
+      return sum+(total!==null?total:(unit!==null?unit*(number(row.cantidad)||0):0));
+    }
+    if(activeMapMetric==="demos") return sum+(number(row.cantidad)||1);
+    return sum+1;
+  },0);
+}
+function prepareMapColorScale(features) {
+  const values=new Map();
+  features.forEach(feature=>{
+    const value=mapMetricValue(feature);
+    if(value!==null&&value!==undefined&&Number.isFinite(Number(value))) values.set(featureTerritoryCode(feature,activeTerritoryLevel),Number(value));
+  });
+  activeMapValues=values;
+  const positive=[...values.values()].filter(v=>v>0).sort((a,b)=>a-b);
+  activeMapScale={min:positive[0]??0,max:positive[positive.length-1]??0};
+}
+function mapColorForValue(value) {
+  const palette=MAP_PALETTES[activeMapMetric]||MAP_PALETTES.coverage;
+  if(value===null||value===undefined||!Number.isFinite(Number(value))||Number(value)<=0) return "#27313a";
+  if(activeMapMetric==="coverage") return palette[4];
+  const min=activeMapScale.min,max=activeMapScale.max;
+  const ratio=max>min?(Number(value)-min)/(max-min):1;
+  return palette[Math.max(0,Math.min(4,Math.floor(ratio*4.999)))];
+}
+function renderMapLegend() {
+  const target=$("#mapLegendContent");
+  if(!target) return;
+  const label=MAP_METRIC_LABELS[activeMapMetric]||"Indicador";
+  const palette=MAP_PALETTES[activeMapMetric]||MAP_PALETTES.coverage;
+  const values=[...activeMapValues.values()].filter(v=>v>0);
+  const min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):0;
+  const fmt=value=>activeMapMetric==="sales"?"$"+formatTerritoryNumber(value/1000000,1)+" M":formatTerritoryNumber(value,activeMapMetric==="production"?0:1)+(activeMapMetric==="coverage"?" territorios":activeMapMetric==="sales"?"":"");
+  target.innerHTML='<strong>'+escapeHtml(label)+'</strong><div class="map-legend-ramp">'+palette.map(color=>'<i style="background:'+color+'"></i>').join("")+'<i class="map-no-data"></i></div><div class="map-legend-range"><span>'+escapeHtml(fmt(min))+'</span><span>'+escapeHtml(fmt(max))+'</span><span>Sin dato</span></div>';
+}
 function territoryStyle(feature) {
   const code=featureTerritoryCode(feature,activeTerritoryLevel);
-  const covered=activeCoverageCodes.has(code);
+  const value=activeMapValues.has(code)?activeMapValues.get(code):null;
   const f=currentFilters();
   const selected=f.muni?code===f.muni:!!f.dept&&activeTerritoryLevel==="department"&&code===f.dept;
+  const color=mapColorForValue(value);
   return {
-    color:covered?"#35E875":"#18783D",
-    weight:selected?2.6:covered?1.8:1.15,
+    color:selected?"#ffffff":"#64748b",
+    weight:selected?2.8:1.05,
     opacity:1,
-    fillColor:covered?"#18A64B":"#07110A",
-    fillOpacity:covered?0.68:0.48,
+    fillColor:color,
+    fillOpacity:value===null?0.38:(value>0?0.78:0.28),
     lineJoin:"round"
   };
 }
@@ -902,6 +973,9 @@ async function drawTerritory() {
     }
     const geoFeatures=features.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
     territoryLayer.addData({type:"FeatureCollection",features:geoFeatures});
+    prepareMapColorScale(geoFeatures);
+    territoryLayer.setStyle(feature=>territoryStyle(feature));
+    renderMapLegend();
     territoryLayer.eachLayer(layer=>{
       layer.on('click',()=>applyPolygonSelection(layer.feature,level));
       bindTerritoryHover(layer,level);
@@ -949,6 +1023,8 @@ function initMap() {
   }).addTo(map);
   partnerMarkerLayer=L.layerGroup().addTo(map);
   map.on('zoomend',drawTerritoryLabels);
+  const metricSelect=$("#mapMetric");
+  if(metricSelect) metricSelect.addEventListener("change",()=>{activeMapMetric=metricSelect.value;prepareMapColorScale(currentTerritoryFeatures.map(feature=>L.esri.Util.arcgisToGeoJSON(feature)));territoryLayer.setStyle(feature=>territoryStyle(feature));renderMapLegend();});
   drawTerritory();
 }
 
@@ -1082,6 +1158,7 @@ function wireFilters() {
     $("#filterYear").value="";
     $("#filterQuarter").value="";
     $("#filterType").value="all";
+    $("#mapMetric").value="coverage";activeMapMetric="coverage";
     refreshTerritory();
   });
 }
