@@ -14,8 +14,6 @@ const EVA_REFERENCE_YEAR = 2025;
 const FRONTIER_LAYER = "https://sig.upra.gov.co/server/rest/services/ordenamiento_productivo/frontera_agricola/MapServer/0";
 const IDEAM_COVERAGE_LAYER = "https://visualizador.ideam.gov.co/gisserver/rest/services/Estado_Cobertura_Tierra/MapServer/10";
 const ALLY_ICON_URL = "assets/images/visor/aliado-pin.svg";
-const INITIAL_POINTS = [{"id":"UBI-0003","ally":"SERVIINOVA","name":"SERVIINOVA","dept":"Valle del Cauca","muni":"Tuluá","code":"76834","x":-76.187433,"y":4.076361,"status":"CONFIRMADA"},{"id":"UBI-0004","ally":"AGROETEK","name":"AGROETEK – sede Cartago","dept":"Valle del Cauca","muni":"Cartago","code":"76147","x":-75.91541582446219,"y":4.745597804742245,"status":"CONFIRMADA"},{"id":"UBI-0005","ally":"DRONMAG","name":"DRONMAG","dept":"Antioquia","muni":"Puerto Berrío","code":"05579","x":-74.400914,"y":6.489244,"status":"CONFIRMADA"},{"id":"UBI-0006","ally":"SIATC","name":"SIATC – Yopal","dept":"Casanare","muni":"Yopal","code":"85001","x":-72.40819021942332,"y":5.331208613490684,"status":"CONFIRMADA"},{"id":"UBI-0007","ally":"DRONES PIEDEMONTE","name":"DRONES PIEDEMONTE","dept":"Casanare","muni":"Pore","code":"85263","x":-71.998939,"y":5.72997,"status":"CONFIRMADA"},{"id":"UBI-0008","ally":"ADN AGRICULTURA","name":"ADN AGRICULTURA","dept":"Meta","muni":"Villavicencio","code":"50001","x":-73.66457831099598,"y":4.092875393566258,"status":"CONFIRMADA"},{"id":"UBI-0009","ally":"ACRE","name":"ACRE","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"CONFIRMADA"},{"id":"UBI-0010","ally":"AGROPECUARIA AGROUNION","name":"AGROPECUARIA AGROUNION","dept":"Magdalena","muni":"Plato","code":"47555","x":-74.785216,"y":9.788866,"status":"CONFIRMADA"},{"id":"UBI-0011","ally":"DRONTEC","name":"DRONTEC","dept":"Santander","muni":"San Gil","code":"68679","x":-73.12718,"y":6.541716,"status":"CONFIRMADA"},{"id":"UBI-0013","ally":"ROYAL CONDOR","name":"ROYAL CONDOR","dept":"Meta","muni":"Puerto López","code":"50573","x":-72.961828,"y":4.084466,"status":"CONFIRMADA"},{"id":"UBI-0014","ally":"SAF","name":"SAF","dept":"Meta","muni":"Granada","code":"50313","x":-73.706646,"y":3.546646,"status":"CONFIRMADA"},{"id":"UBI-0019","ally":"SIATC","name":"SIATC – Granada","dept":"Meta","muni":"Granada","code":"50313","x":-73.706619,"y":3.546596,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0020","ally":"SIATC","name":"SIATC – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.86886876737726,"y":8.769432337946958,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0025","ally":"MAPAGRO","name":"MAPAGRO – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.868702,"y":8.769599,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0033","ally":"ACRE","name":"ACRE Colombia – Bogotá","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"}];
-
 const $ = (selector) => document.querySelector(selector);
 let map, territoryLayer, partnerMarkerLayer, salesMarkerLayer, demoMarkerLayer, allyMarkerIcon, ruralTerritoryLayer;
 let activeRuralSource=null;
@@ -27,7 +25,6 @@ let activeTerritoryLevel = "department";
 let departments = [];
 let municipalities = [];
 let appData = {partners:[],specialists:[],partnerLocations:[],salesDetails:[],territorialActivities:[],territorialPending:[]};
-let mapPoints = [...INITIAL_POINTS];
 let apiReady = false;
 let territoryRequest = 0;
 let currentTerritoryFeatures = [];
@@ -74,8 +71,7 @@ function currentFilters() {
 function selectedDepartmentName(code) { return departments.find(d=>d.code===code)?.name || ""; }
 function selectedMunicipalityName(code) { return municipalities.find(m=>m.code===code)?.muni || ""; }
 function selectedPartnerName(id) {
-  return appData.partners.find(p=>p.id===id)?.nombre ||
-    mapPoints.find(p=>p.partnerId===id || p.ally===id)?.ally || "";
+  return appData.partners.find(p=>p.id===id)?.nombre || "";
 }
 function normalizeText(value) {
   return clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim();
@@ -128,24 +124,18 @@ function matchPeriod(row,f,dateField) {
 }
 function filteredLocationRows() {
   const f=currentFilters();
-  let rows=apiReady
-    ? (appData.partnerLocations||[]).filter(r=>bool(r.visible_en_mapa))
-    : INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
-  if(apiReady && !rows.length) rows=INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
-  return rows.filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchSpecialist(r,f));
+  if(!apiReady || !["all","allies"].includes(f.type)) return [];
+  return (appData.partnerLocations||[]).filter(row=>
+    bool(row.visible_en_mapa) && matchGeo(row,f) && matchPartner(row,f) && matchSpecialist(row,f)
+  );
 }
-
 function filteredLocationPoints() {
-  const f=currentFilters();
-  const rows=mapPoints.filter(p=>{
-    if(!apiReady && p.status!=="CONFIRMADA") return false;
-    const info=territoryInfo(p);
-    return (!f.dept || info.deptCode===f.dept) &&
-      (!f.muni || info.muniCode===f.muni) &&
-      (!f.partner || clean(p.partnerId)===f.partner ||
-        normalizeText(p.ally)===normalizeText(selectedPartnerName(f.partner)));
-  });
-  return rows.filter(p=>number(p.x)!==null&&number(p.y)!==null);
+  return filteredLocationRows().map(row=>({
+    id:row.id,partnerId:row.aliado_id,ally:row.aliado||"",
+    name:row.nombre_punto||row.aliado||"Aliado DICOL",
+    dept:row.departamento,muni:row.municipio,
+    x:number(row.longitud_X),y:number(row.latitud_Y),status:row.estado_ubicacion
+  })).filter(point=>point.x!==null&&point.y!==null&&point.y>=-90&&point.y<=90&&point.x>=-180&&point.x<=180);
 }
 
 function filteredSales() {
@@ -173,12 +163,12 @@ function isDjiActivity(row) {
 function filteredActivities() {
   const f=currentFilters();
   if(["allies","sales"].includes(f.type)) return [];
-  return (appData.territorialActivities||[]).filter(r=>{
-    if(!matchGeo(r,f)||!matchPartner(r,f)||!matchPeriod(r,f,"fecha")) return false;
-    if(f.type==="demos") return isDemoActivity(r);
-    if(f.type==="demos_pequenas") return isSmallDemoActivity(r);
-    if(f.type==="demos_grandes") return isLargeDemoActivity(r);
-    if(f.type==="dji") return isDjiActivity(r);
+  return (appData.territorialActivities||[]).filter(row=>{
+    if(!matchGeo(row,f)||!matchPartner(row,f)||!matchSpecialist(row,f)||!matchPeriod(row,f,"fecha")||!matchCrop(row,f)) return false;
+    if(f.type==="demos") return isDemoActivity(row);
+    if(f.type==="demos_pequenas") return isSmallDemoActivity(row);
+    if(f.type==="demos_grandes") return isLargeDemoActivity(row);
+    if(f.type==="dji") return isDjiActivity(row);
     return true;
   });
 }
@@ -229,6 +219,7 @@ const MAP_METRIC_LABELS = {
 function mapMetricValue(feature) {
   const code=featureTerritoryCode(feature,activeTerritoryLevel);
   if(activeMapMetric==="coverage") return activeCoverageCodes.has(code)?1:0;
+  if(["sales","demos","allies"].includes(activeMapMetric) && !apiReady) return null;
   const metrics=territoryMetricsFromLayer({feature},activeTerritoryLevel);
   if(activeMapMetric==="cultivated") return metrics.cultivatedHa;
   if(activeMapMetric==="harvested") return metrics.harvestedHa;
@@ -317,9 +308,9 @@ function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;",
 
 async function fetchJson(url) {
   const response=await fetch(url,{mode:"cors",credentials:"omit"});
-  if(!response.ok) throw new Error("UPRA respondió "+response.status);
+  if(!response.ok) throw new Error("El servicio geográfico respondió "+response.status+".");
   const data=await response.json();
-  if(data.error) throw new Error(data.error.message||"No fue posible consultar UPRA.");
+  if(data.error) throw new Error(data.error.message||"El servicio geográfico no pudo completar la consulta.");
   return data;
 }
 async function loadUPRACatalogs() {
@@ -340,11 +331,18 @@ async function loadUPRACatalogs() {
   document.querySelectorAll(".department-options").forEach(s=>fillDepartmentSelect(s,false));
 }
 async function loadScripts() {
-  const load=(src)=>new Promise((resolve,reject)=>{
-    const tag=document.createElement("script");tag.src=src;tag.onload=resolve;tag.onerror=()=>reject(new Error("No se pudo cargar "+src));document.head.appendChild(tag);
+  const loadOne=src=>new Promise((resolve,reject)=>{
+    const tag=document.createElement("script");tag.src=src;tag.onload=()=>resolve();
+    tag.onerror=()=>{tag.remove();reject(new Error("No se pudo cargar "+src));};
+    document.head.appendChild(tag);
   });
-  await load("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
-  await load("https://unpkg.com/esri-leaflet@3.0.15/dist/esri-leaflet.js");
+  const loadWithFallback=async urls=>{
+    let lastError;
+    for(const url of urls){try{await loadOne(url);return;}catch(error){lastError=error;}}
+    throw lastError||new Error("No fue posible cargar una dependencia del mapa.");
+  };
+  await loadWithFallback(["https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"]);
+  await loadWithFallback(["https://unpkg.com/esri-leaflet@3.0.15/dist/esri-leaflet.js","https://cdn.jsdelivr.net/npm/esri-leaflet@3.0.15/dist/esri-leaflet.js"]);
 }
 async function queryTerritory() {
   const f=currentFilters();
@@ -522,7 +520,7 @@ async function fetchEVAQuery(query) {
 }
 async function loadEVADepartmentSummary() {
   const query={
-    "$select":"c_digo_dane_departamento,departamento,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
+    "$select":"c_digo_dane_departamento,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
     "$where":"a_o="+EVA_REFERENCE_YEAR,
     "$group":"c_digo_dane_departamento,departamento,cultivo",
     "$limit":"50000"
@@ -536,7 +534,7 @@ async function loadEVAMunicipalitySummary(departmentCode) {
   if(evaDepartmentLoads.has(code)) return evaDepartmentLoads.get(code);
   const request=(async()=>{
     const query={
-      "$select":"c_digo_dane_municipio,municipio,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
+      "$select":"c_digo_dane_municipio,cultivo,sum(rea_sembrada) as area_sembrada,sum(rea_cosechada) as area_cosechada,sum(producci_n) as produccion",
       "$where":"a_o="+EVA_REFERENCE_YEAR+" AND c_digo_dane_departamento='"+code+"'",
       "$group":"c_digo_dane_municipio,municipio,cultivo",
       "$limit":"50000"
@@ -576,9 +574,9 @@ async function loadFrontierTerritorialStats() {
 }
 async function loadIDEAMPastureStats() {
   const params=new URLSearchParams({
-    where:"codigo IN (231,232,233,242,243,244)",
+    where:"categoria IN (231,232,233,242,243,244)",
     outStatistics:JSON.stringify([{statisticType:"sum",onStatisticField:"area_ha",outStatisticFieldName:"area_ha_total"}]),
-    groupByFieldsForStatistics:"cod_dane_mpio,nom_mpio,cod_dane_dpto,nom_dpto,codigo",
+    groupByFieldsForStatistics:"cod_dane_mpio,nom_mpio,cod_dane_dpto,nom_dpto,categoria",
     returnGeometry:"false",
     resultRecordCount:"20000",
     f:"json"
@@ -588,7 +586,7 @@ async function loadIDEAMPastureStats() {
     const a=feature.attributes||{};
     const muni=normalizeDivipola(a.cod_dane_mpio);
     const dept=normalizeDivipola(a.cod_dane_dpto);
-    const category=Number(a.codigo);
+    const category=Number(a.categoria);
     const value=number(a.area_ha_total??a.sum_area_ha??a.area_ha);
     if(value===null) return;
     const field=[231,232,233].includes(category)?"pastureHa":"pastureMosaicHa";
@@ -646,7 +644,7 @@ function territoryMetricsFromLayer(layer,level) {
   const crops=selectedCrop?allCrops.filter(c=>normalizeText(c.name)===normalizeText(selectedCrop)):allCrops;
   return {
     code,deptCode,
-    areaTotalHa:geoJSONAreaHa(feature.geometry),
+    areaTotalHa:number(properties.areaha)??geoJSONAreaHa(feature.geometry),
     frontierHa:number(frontier.areaHa),
     cultivatedHa:evaMap.has(code)?crops.reduce((sum,c)=>sum+(c.areaSown||0),0):null,
     harvestedHa:evaMap.has(code)?crops.reduce((sum,c)=>sum+(c.areaHarvested||0),0):null,
@@ -757,14 +755,8 @@ function renderDualBarChart(targetId,items) {
       '</div>';
     }).join("");
 }
-function getChartSalesRows() {
-  const f=currentFilters();
-  return (appData.salesDetails||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchSpecialist(row,f)&&matchPeriod(row,f,"fecha_venta")&&matchCrop(row,f));
-}
-function getChartActivityRows() {
-  const f=currentFilters();
-  return (appData.territorialActivities||[]).filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchSpecialist(row,f)&&matchPeriod(row,f,"fecha")&&matchCrop(row,f));
-}
+function getChartSalesRows() { return filteredSales(); }
+function getChartActivityRows() { return filteredActivities(); }
 function chartSalesByPartner() {
   const grouped=new Map();
   getChartSalesRows().forEach(row=>{
@@ -1209,7 +1201,7 @@ async function loadApiData() {
   updateTerritoryAnalytics();
 }
 function renderPartnerOptions() {
-  const partners=appData.partners.length?appData.partners:INITIAL_POINTS.map(p=>({id:p.ally,nombre:p.ally}));
+  const partners=appData.partners||[];
   const unique=[...new Map(partners.map(p=>[p.id,p])).values()].sort((a,b)=>clean(a.nombre).localeCompare(clean(b.nombre)));
   ["#filterPartner",".partner-options"].forEach(sel=>{
     document.querySelectorAll(sel).forEach(el=>{
