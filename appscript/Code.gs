@@ -647,6 +647,18 @@ function validateMunicipality_(data) {
   if (!/^\d{5}$/.test(code)) throw new Error("Seleccione un municipio válido con su código DIVIPOLA de cinco dígitos.");
   if (!String(data.departamento || "").trim() || !String(data.municipio || "").trim()) throw new Error("Departamento y municipio son obligatorios.");
 }
+function validateOptionalCoordinates_(data, latitudeField, longitudeField) {
+  const rawLat = data[latitudeField];
+  const rawLon = data[longitudeField];
+  const hasLat = rawLat !== undefined && rawLat !== null && rawLat !== "";
+  const hasLon = rawLon !== undefined && rawLon !== null && rawLon !== "";
+  if (hasLat !== hasLon) throw new Error("Registre latitud y longitud juntas, o deje ambas vacías.");
+  if (!hasLat) return;
+  const lat = Number(rawLat), lon = Number(rawLon);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+    throw new Error("Las coordenadas no son válidas. Verifique latitud Y y longitud X.");
+  }
+}
 function saveTerritorialActivityAuthorized_(data, session) {
   require_(data, ["aliado_id","tipo_actividad","departamento","municipio","codigo_divipola"]);
   authorizePartner_(session,data.aliado_id);
@@ -657,6 +669,7 @@ function saveTerritorialActivityAuthorized_(data, session) {
 }
 function saveTerritorialActivity_(data,partner,specialistId) {
   validateMunicipality_(data);
+  validateOptionalCoordinates_(data,"latitud","longitud");
   const date = String(data.fecha || "").trim();
   let period = date ? periodFromDate_(date) : String(data.periodo || "").trim();
   if (!period && !data.pendiente_id) throw new Error("La fecha de la actividad es obligatoria.");
@@ -693,6 +706,7 @@ function saveSaleDetailAuthorized_(data,session) {
 }
 function saveSaleDetail_(data,partner,specialistId) {
   validateMunicipality_(data);
+  validateOptionalCoordinates_(data,"latitud","longitud");
   const date=String(data.fecha_venta || "").trim();
   let period=date ? periodFromDate_(date) : String(data.periodo || "").trim();
   if (!period && !data.pendiente_id) throw new Error("La fecha de venta es obligatoria.");
