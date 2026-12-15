@@ -25,7 +25,7 @@ let activeMapScale = {min:0,max:0};
 let activeTerritoryLevel = "department";
 let departments = [];
 let municipalities = [];
-let appData = {partners:[],partnerLocations:[],salesDetails:[],territorialActivities:[],territorialPending:[]};
+let appData = {partners:[],specialists:[],partnerLocations:[],salesDetails:[],territorialActivities:[],territorialPending:[]};
 let mapPoints = [...INITIAL_POINTS];
 let apiReady = false;
 let territoryRequest = 0;
@@ -66,7 +66,8 @@ function currentFilters() {
     year: $("#filterYear").value,
     quarter: $("#filterQuarter").value,
     type: $("#filterType").value,
-    crop: $("#filterCrop")?.value || ""
+    crop: $("#filterCrop")?.value || "",
+    specialist: $("#filterSpecialist")?.value || ""
   };
 }
 function selectedDepartmentName(code) { return departments.find(d=>d.code===code)?.name || ""; }
@@ -113,6 +114,7 @@ function matchGeo(row,f) {
   return (!f.dept || info.deptCode===f.dept) &&
     (!f.muni || info.muniCode===f.muni);
 }
+function matchSpecialist(row,f) { return !f.specialist || clean(row.especialista_id||"")===f.specialist; }
 function matchPartner(row,f) {
   return !f.partner || clean(row.aliado_id || row.partnerId)===f.partner ||
     normalizeText(row.aliado || row.nombre || row.ally)===normalizeText(selectedPartnerName(f.partner));
@@ -148,7 +150,7 @@ function filteredLocationPoints() {
 function filteredSales() {
   const f=currentFilters();
   if(!["all","sales"].includes(f.type)) return [];
-  return (appData.salesDetails||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchPeriod(r,f,"fecha_venta")&&matchCrop(r,f));
+  return (appData.salesDetails||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchSpecialist(r,f)&&matchPeriod(r,f,"fecha_venta")&&matchCrop(r,f));
 }
 function isSmallDemoActivity(row) {
   const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
@@ -934,6 +936,7 @@ function refreshMapTheme() {
   territoryLayer.setStyle(feature=>territoryStyle(feature));
   renderMapLegend();
 }
+function renderSpecialistOptions(){const select=$("#filterSpecialist");if(!select)return;const current=select.value;const people=(appData.specialists||[]).slice().sort((a,b)=>clean(a.nombre).localeCompare(clean(b.nombre),"es"));select.innerHTML='<option value="">Todos los especialistas</option>'+people.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.nombre)+'</option>').join("");if(people.some(p=>p.id===current))select.value=current;}
 function populateCropFilters(){
  const names=new Set();territorialStats.evaByDepartment.forEach(rows=>(rows||[]).forEach(c=>names.add(c.name)));
  evaMunicipalityByDepartment.forEach(group=>group.forEach(rows=>(rows||[]).forEach(c=>names.add(c.name))));
@@ -944,6 +947,7 @@ function drawCommercialMarkers(){
  if($("#toggleSalesLayer")?.checked)getChartSalesRows().forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#fff1f2",weight:1.5,fillColor:"#e11d48",fillOpacity:.9}).bindPopup("<strong>Venta DICOL</strong><br>"+escapeHtml(row.modelo||"Modelo sin dato")+" · "+escapeHtml(row.cantidad||1)+" unidad(es)<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha_venta||"")).addTo(salesMarkerLayer);});
  if($("#toggleDemosLayer")?.checked)getChartActivityRows().filter(isDemoActivity).forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#ecfeff",weight:1.5,fillColor:"#0891b2",fillOpacity:.9}).bindPopup("<strong>Demostración DICOL</strong><br>"+escapeHtml(row.tipo_actividad||"Actividad")+"<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha||"")).addTo(demoMarkerLayer);});
 }
+function renderOpportunityRanking(){const target=$("#opportunityRanking");if(!target)return;const records=visibleTerritoryRecords();if(!records.length){target.innerHTML='<p class="territory-empty">No hay territorios visibles para calcular oportunidades.</p>';return;}const locations=filteredLocationRows(),sales=getChartSalesRows(),activities=getChartActivityRows(),maxOf=k=>Math.max(1,...records.map(r=>Number(r[k])||0)),maxCult=maxOf("cultivatedHa"),maxFront=maxOf("frontierHa"),maxPast=maxOf("pastureHa");const ranked=records.map(r=>{const hasAlly=locations.some(row=>{const x=territoryInfo(row);return (activeTerritoryLevel==="department"?x.deptCode:x.muniCode)===r.code;});const a=activities.filter(row=>{const x=territoryInfo(row);return (activeTerritoryLevel==="department"?x.deptCode:x.muniCode)===r.code;}).length;const s=sales.filter(row=>{const x=territoryInfo(row);return (activeTerritoryLevel==="department"?x.deptCode:x.muniCode)===r.code;}).length;const score=(Number(r.cultivatedHa||0)/maxCult*40)+(Number(r.frontierHa||0)/maxFront*30)+(Number(r.pastureHa||0)/maxPast*15)+(!hasAlly?15:Math.max(0,15-(a+s)*1.5));return {...r,score,hasAlly,a,s};}).sort((a,b)=>b.score-a.score).slice(0,10);target.innerHTML=ranked.map((r,i)=>'<div class="opportunity-row"><div class="opportunity-rank">'+(i+1)+'</div><div class="opportunity-main"><strong>'+escapeHtml(r.name)+'</strong><small>'+(r.hasAlly?'Con aliado ubicado':'Sin aliado georreferenciado')+' · '+r.a+' actividades · '+r.s+' ventas</small><div class="dicol-chart-track"><i style="width:'+Math.max(0,Math.min(100,r.score))+'%"></i></div></div><b>'+formatTerritoryNumber(r.score,1)+'/100</b></div>').join("");}
 function renderTimeline(){
  const target=$("#timelineChart");if(!target)return;const from=$("#timelineFrom")?.value||"",to=$("#timelineTo")?.value||"",groups=new Map();
  const add=(date,key,value)=>{const month=clean(date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(month)||from&&month<from.slice(0,7)||to&&month>to.slice(0,7))return;if(!groups.has(month))groups.set(month,{month,sales:0,demos:0});groups.get(month)[key]+=value;};
@@ -953,7 +957,7 @@ function renderTimeline(){
 }
 function wireTimeline(){["#timelineFrom","#timelineTo"].forEach(id=>$(id)?.addEventListener("change",renderTimeline));$("#timelineAll")?.addEventListener("click",()=>{$("#timelineFrom").value="";$("#timelineTo").value="";renderTimeline();});}
 function updateTerritoryAnalytics() {
-  renderTerritoryAnalytics();renderTimeline();
+  renderTerritoryAnalytics();renderTimeline();renderOpportunityRanking();
 }
 
 function applyPolygonSelection(feature,level) {
@@ -1096,6 +1100,7 @@ async function loadApiData() {
     appData={
       ...appData,
       partners:data.partners||[],
+      specialists:data.specialists||[],
       partnerLocations:data.partnerLocations||[],
       salesDetails:data.salesDetails||[],
       territorialActivities:data.territorialActivities||[],
@@ -1114,7 +1119,7 @@ async function loadApiData() {
     apiReady=false;
     setStatus("No se pudo conectar al nuevo Sheets",error.message,"error");
   }
-  renderPartnerOptions();populateCropFilters();drawCommercialMarkers();
+  renderPartnerOptions();renderSpecialistOptions();populateCropFilters();drawCommercialMarkers();
   updateSummary();
   updateTerritoryAnalytics();
 }
@@ -1188,13 +1193,13 @@ function wireDataManager() {
   });
 }
 function wireFilters() {
-  ["#filterPartner","#filterYear","#filterQuarter","#filterType","#filterCrop"].forEach(sel=>
+  ["#filterPartner","#filterSpecialist","#filterYear","#filterQuarter","#filterType","#filterCrop"].forEach(sel=>
     $(sel).addEventListener("change",refreshTerritory)
   );
   $("#resetFilters").addEventListener("click",()=>{
     $("#filterDepartment").value="";
     fillMunicipalitySelect($("#filterMunicipality"),"",true);
-    $("#filterPartner").value="";
+    $("#filterPartner").value="";$("#filterSpecialist").value="";
     $("#filterYear").value="";
     $("#filterQuarter").value="";
     $("#filterType").value="all";
