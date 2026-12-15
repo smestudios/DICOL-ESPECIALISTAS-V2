@@ -17,7 +17,8 @@ const ALLY_ICON_URL = "assets/images/visor/aliado-pin.svg";
 const INITIAL_POINTS = [{"id":"UBI-0003","ally":"SERVIINOVA","name":"SERVIINOVA","dept":"Valle del Cauca","muni":"Tuluá","code":"76834","x":-76.187433,"y":4.076361,"status":"CONFIRMADA"},{"id":"UBI-0004","ally":"AGROETEK","name":"AGROETEK – sede Cartago","dept":"Valle del Cauca","muni":"Cartago","code":"76147","x":-75.91541582446219,"y":4.745597804742245,"status":"CONFIRMADA"},{"id":"UBI-0005","ally":"DRONMAG","name":"DRONMAG","dept":"Antioquia","muni":"Puerto Berrío","code":"05579","x":-74.400914,"y":6.489244,"status":"CONFIRMADA"},{"id":"UBI-0006","ally":"SIATC","name":"SIATC – Yopal","dept":"Casanare","muni":"Yopal","code":"85001","x":-72.40819021942332,"y":5.331208613490684,"status":"CONFIRMADA"},{"id":"UBI-0007","ally":"DRONES PIEDEMONTE","name":"DRONES PIEDEMONTE","dept":"Casanare","muni":"Pore","code":"85263","x":-71.998939,"y":5.72997,"status":"CONFIRMADA"},{"id":"UBI-0008","ally":"ADN AGRICULTURA","name":"ADN AGRICULTURA","dept":"Meta","muni":"Villavicencio","code":"50001","x":-73.66457831099598,"y":4.092875393566258,"status":"CONFIRMADA"},{"id":"UBI-0009","ally":"ACRE","name":"ACRE","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"CONFIRMADA"},{"id":"UBI-0010","ally":"AGROPECUARIA AGROUNION","name":"AGROPECUARIA AGROUNION","dept":"Magdalena","muni":"Plato","code":"47555","x":-74.785216,"y":9.788866,"status":"CONFIRMADA"},{"id":"UBI-0011","ally":"DRONTEC","name":"DRONTEC","dept":"Santander","muni":"San Gil","code":"68679","x":-73.12718,"y":6.541716,"status":"CONFIRMADA"},{"id":"UBI-0013","ally":"ROYAL CONDOR","name":"ROYAL CONDOR","dept":"Meta","muni":"Puerto López","code":"50573","x":-72.961828,"y":4.084466,"status":"CONFIRMADA"},{"id":"UBI-0014","ally":"SAF","name":"SAF","dept":"Meta","muni":"Granada","code":"50313","x":-73.706646,"y":3.546646,"status":"CONFIRMADA"},{"id":"UBI-0019","ally":"SIATC","name":"SIATC – Granada","dept":"Meta","muni":"Granada","code":"50313","x":-73.706619,"y":3.546596,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0020","ally":"SIATC","name":"SIATC – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.86886876737726,"y":8.769432337946958,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0025","ally":"MAPAGRO","name":"MAPAGRO – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.868702,"y":8.769599,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0033","ally":"ACRE","name":"ACRE Colombia – Bogotá","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"}];
 
 const $ = (selector) => document.querySelector(selector);
-let map, territoryLayer, partnerMarkerLayer, salesMarkerLayer, demoMarkerLayer, allyMarkerIcon;
+let map, territoryLayer, partnerMarkerLayer, salesMarkerLayer, demoMarkerLayer, allyMarkerIcon, ruralTerritoryLayer;
+let activeRuralSource=null;
 let activeCoverageCodes = new Set();
 let activeMapValues = new Map();
 let activeMapMetric = "coverage";
@@ -996,6 +997,7 @@ async function drawPartnerMarkers() {
 }
 async function drawTerritory() {
   if(!map||!territoryLayer) return;
+  if($("#mapDetailLevel") && $("#mapDetailLevel").value!=="auto") { await drawRuralTerritoryLayer(); return; }
   const request=++territoryRequest;
   try {
     const {features,level}=await queryTerritory();
@@ -1062,6 +1064,7 @@ function initMap() {
     style:feature=>territoryStyle(feature)
   }).addTo(map);
   partnerMarkerLayer=L.layerGroup().addTo(map);
+  ruralTerritoryLayer=L.layerGroup();
   map.on('zoomend',drawTerritoryLabels);
   salesMarkerLayer=L.layerGroup().addTo(map);demoMarkerLayer=L.layerGroup().addTo(map);
   const metricSelect=$("#mapMetric"),cropSelect=$("#mapCrop");
@@ -1069,7 +1072,80 @@ function initMap() {
   cropSelect?.addEventListener("change",refreshMapTheme);
   $("#toggleSalesLayer")?.addEventListener("change",drawCommercialMarkers);
   $("#toggleDemosLayer")?.addEventListener("change",drawCommercialMarkers);
+  $("#mapDetailLevel")?.addEventListener("change",drawRuralTerritoryLayer);
   drawTerritory();
+}
+
+async function drawRuralTerritoryLayer() {
+  if(!map||!ruralTerritoryLayer) return;
+  ruralTerritoryLayer.clearLayers();
+  const mode=$("#mapDetailLevel")?.value||"auto";
+  if(mode==="auto") {
+    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
+    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
+    activeRuralSource=null;
+    $("#mapLevelTag").textContent=currentFilters().dept?"Vista municipal":"Vista nacional";
+    drawTerritoryLabels();
+    renderMapLegend();
+    return;
+  }
+  const f=currentFilters();
+  if(!f.muni) {
+    $("#territoryHint").textContent="Selecciona primero un municipio para consultar su detalle rural.";
+    return;
+  }
+  let endpoint,where,label,sourceUrl;
+  if(mode==="vereda" && f.dept==="76") {
+    endpoint="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4/query";
+    where="DPTOMPIO='"+f.muni+"' AND FUENTE IS NOT NULL AND FUENTE NOT LIKE '%DANE%'";
+    label="Veredas · cartografía local del Valle del Cauca (fuente DANE excluida)";
+    sourceUrl="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4";
+  } else if(mode==="corregimiento" && f.muni==="76001") {
+    endpoint="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Sig3_Angelica_WFL1/FeatureServer/6/query";
+    where="1=1";
+    label="Corregimientos · cartografía SIG3 de Santiago de Cali";
+    sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Sig3_Angelica_WFL1/FeatureServer/6";
+  } else {
+    $("#territoryHint").textContent=mode==="vereda"
+      ?"La capa veredal local conectada cubre municipios del Valle del Cauca con fuente distinta de DANE. Se irán incorporando otros municipios al validar sus POT/EOT."
+      :"La capa de corregimientos conectada corresponde a Santiago de Cali. Se añadirán otros municipios al validar sus acuerdos y cartografía local.";
+    $("#mapLevelTag").textContent="Detalle rural · sin capa validada";
+    $("#mapLegendContent").innerHTML="<strong>Sin cartografía disponible para esta selección</strong><div class='map-legend-range'><span>No se dibujan límites aproximados</span></div>";
+    return;
+  }
+  const params=new URLSearchParams({where,outFields:"*",returnGeometry:"true",outSR:"4326",returnExceededLimitFeatures:"true",f:"json"});
+  try {
+    const data=await fetchJson(endpoint+"?"+params.toString());
+    const features=(data.features||[]).filter(feature=>{
+      const a=feature.attributes||{};
+      return mode!=="vereda" || !/DANE/i.test(clean(a.FUENTE));
+    });
+    if(!features.length) throw new Error("No se encontraron polígonos con la fuente territorial permitida para este municipio.");
+    activeRuralSource={label,url:sourceUrl,mode};
+    const palette=["#e6a23c","#5aa9e6","#b28bd7","#e879a9","#69b78a","#d18d55","#7f9de0","#b6a34b"];
+    const layers=features.map((feature,index)=>{
+      const geo=L.esri.Util.arcgisToGeoJSON(feature);
+      const attrs=feature.attributes||{};
+      const name=attrs.NOMBRE_VER||attrs.nombre_ver||attrs.corregimie||attrs.CORREGIMIE||"Unidad rural";
+      const source=attrs.FUENTE||label;
+      const year=attrs.VIGENCIA||"No informada";
+      return L.geoJSON(geo,{style:{color:"#dce8df",weight:1.1,fillColor:palette[index%palette.length],fillOpacity:.58}}).bindTooltip(name,{permanent:map.getZoom()>=10,direction:"center",className:"territory-label"}).bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(attrs.NOMB_MPIO||"Santiago de Cali")+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year));
+    });
+    layers.forEach(layer=>layer.addTo(ruralTerritoryLayer));
+    if(map.hasLayer(territoryLayer)) map.removeLayer(territoryLayer);
+    ruralTerritoryLayer.addTo(map);
+    const bounds=ruralTerritoryLayer.getBounds();
+    if(bounds.isValid()) map.fitBounds(bounds.pad(.05),{maxZoom:11});
+    $("#mapLevelTag").textContent="Vista rural · "+features.length+" polígonos";
+    $("#territoryHint").textContent="Detalle rural consultado desde cartografía territorial local. Los indicadores municipales no se reparten entre estas unidades.";
+    $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div>";
+  } catch(error) {
+    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
+    if(map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
+    $("#mapLevelTag").textContent="Detalle rural · error de consulta";
+    $("#mapLegendContent").innerHTML="<strong>No fue posible cargar la capa rural</strong><div class='map-legend-range'><span>"+escapeHtml(error.message)+"</span></div>";
+    $("#territoryHint").textContent=error.message;
+  }
 }
 
 async function callApi(action,data={}) {
