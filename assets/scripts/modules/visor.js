@@ -155,6 +155,14 @@ function isLargeDemoActivity(row) {
 function isDemoActivity(row) {
   return isSmallDemoActivity(row)||isLargeDemoActivity(row);
 }
+function activityQuantity(row) {
+  const quantity=number(row?.cantidad);
+  return quantity===null?1:Math.max(0,quantity);
+}
+function validCoordinates(latitude,longitude) {
+  const lat=number(latitude),lon=number(longitude);
+  return lat!==null&&lon!==null&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
+}
 
 function isDjiActivity(row) {
   const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
@@ -238,7 +246,7 @@ function mapMetricValue(feature) {
       const unit=number(row.valor_unitario_cop);
       return sum+(total!==null?total:(unit!==null?unit*(number(row.cantidad)||0):0));
     }
-    if(activeMapMetric==="demos") return sum+(number(row.cantidad)||1);
+    if(activeMapMetric==="demos") return sum+activityQuantity(row);
     return sum+1;
   },0);
 }
@@ -308,11 +316,23 @@ function fillMunicipalitySelect(select,deptCode,includeAll=false) {
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
 async function fetchJson(url) {
-  const response=await fetch(url,{mode:"cors",credentials:"omit"});
-  if(!response.ok) throw new Error("El servicio geográfico respondió "+response.status+".");
-  const data=await response.json();
-  if(data.error) throw new Error(data.error.message||"El servicio geográfico no pudo completar la consulta.");
-  return data;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),30000);
+  try {
+    const response=await fetch(url,{mode:"cors",credentials:"omit",signal:controller.signal});
+    if(!response.ok) throw new Error("El servicio geográfico respondió "+response.status+".");
+    let data;
+    try { data=await response.json(); }
+    catch(_) { throw new Error("El servicio geográfico no devolvió JSON válido."); }
+    if(!data || typeof data!=="object") throw new Error("La respuesta geográfica está vacía o tiene un formato inesperado.");
+    if(data.error) throw new Error(data.error.message||"El servicio geográfico no pudo completar la consulta.");
+    return data;
+  } catch(error) {
+    if(error.name==="AbortError") throw new Error("La consulta geográfica superó el tiempo límite de 30 segundos.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 async function loadUPRACatalogs() {
   const deptParams=new URLSearchParams({where:"1=1",outFields:"cod_depart,nombre",returnGeometry:"false",orderByFields:"nombre",f:"json"});
@@ -771,7 +791,7 @@ function chartActivitiesByPartner() {
     const id=clean(row.aliado_id)||clean(row.aliado)||"Sin aliado identificado";
     if(!grouped.has(id)) grouped.set(id,{label:selectedPartnerName(id)||clean(row.aliado)||id,demos:0,pilots:0});
     const item=grouped.get(id);
-    if(isDemoActivity(row)) item.demos+=number(row.cantidad)||1;
+    if(isDemoActivity(row)) item.demos+=activityQuantity(row);
     const certified=number(row.pilotos_certificados);
     if(certified!==null) item.pilots+=certified;
     else if(normalizeText(row.tipo_actividad).includes("PILOTO_CERTIFICADO")) item.pilots+=number(row.cantidad)||1;
@@ -924,9 +944,27 @@ function populateCropFilters(){
  [$("#filterCrop"),$("#mapCrop")].filter(Boolean).forEach(select=>{const current=select.value;const first=select.id==="filterCrop"?'<option value="">Todos los cultivos</option>':'<option value="">Selecciona cultivo</option>';select.innerHTML=first+[...names].sort((a,b)=>a.localeCompare(b,"es")).map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");if([...names].includes(current))select.value=current;});
 }
 function drawCommercialMarkers(){
- if(!map||!salesMarkerLayer||!demoMarkerLayer)return;salesMarkerLayer.clearLayers();demoMarkerLayer.clearLayers();
- if($("#toggleSalesLayer")?.checked)getChartSalesRows().forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#fff1f2",weight:1.5,fillColor:"#e11d48",fillOpacity:.9}).bindPopup("<strong>Venta DICOL</strong><br>"+escapeHtml(row.modelo||"Modelo sin dato")+" · "+escapeHtml(row.cantidad||1)+" unidad(es)<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha_venta||"")).addTo(salesMarkerLayer);});
- if($("#toggleDemosLayer")?.checked)getChartActivityRows().filter(isDemoActivity).forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#ecfeff",weight:1.5,fillColor:"#0891b2",fillOpacity:.9}).bindPopup("<strong>Demostración DICOL</strong><br>"+escapeHtml(row.tipo_actividad||"Actividad")+"<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha||"")).addTo(demoMarkerLayer);});
+  if(!map||!salesMarkerLayer||!demoMarkerLayer)return;
+  salesMarkerLayer.clearLayers();
+  demoMarkerLayer.clearLayers();
+  if($("#toggleSalesLayer")?.checked){
+    getChartSalesRows().forEach(row=>{
+      if(!validCoordinates(row.latitud,row.longitud))return;
+      const lat=Number(row.latitud),lon=Number(row.longitud),quantity=number(row.cantidad);
+      L.circleMarker([lat,lon],{radius:6,color:"#fff1f2",weight:1.5,fillColor:"#e11d48",fillOpacity:.9})
+        .bindPopup("<strong>Venta DICOL</strong><br>"+escapeHtml(row.modelo||"Modelo sin dato")+" · "+escapeHtml(quantity===null?"Cantidad sin dato":quantity+" unidad(es)")+"<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha_venta||""))
+        .addTo(salesMarkerLayer);
+    });
+  }
+  if($("#toggleDemosLayer")?.checked){
+    getChartActivityRows().filter(isDemoActivity).forEach(row=>{
+      if(!validCoordinates(row.latitud,row.longitud))return;
+      const lat=Number(row.latitud),lon=Number(row.longitud);
+      L.circleMarker([lat,lon],{radius:6,color:"#ecfeff",weight:1.5,fillColor:"#0891b2",fillOpacity:.9})
+        .bindPopup("<strong>Demostración DICOL</strong><br>"+escapeHtml(row.tipo_actividad||"Actividad")+" · "+formatTerritoryNumber(activityQuantity(row))+" registro(s)<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha||""))
+        .addTo(demoMarkerLayer);
+    });
+  }
 }
 function renderOpportunityRanking(){
   const target=$("#opportunityRanking");if(!target)return;
@@ -956,7 +994,7 @@ function renderTimeline(){
     groups.get(month)[key]+=value;
   };
   getChartSalesRows().forEach(row=>add(row.fecha_venta,"sales",number(row.cantidad)||0));
-  getChartActivityRows().filter(isDemoActivity).forEach(row=>add(row.fecha,"demos",1));
+  getChartActivityRows().filter(isDemoActivity).forEach(row=>add(row.fecha,"demos",activityQuantity(row)));
   const rows=[...groups.values()].sort((a,b)=>a.month.localeCompare(b.month));
   if(!rows.length){target.innerHTML='<p class="territory-empty">No hay ventas o demostraciones con fecha para los filtros actuales.</p>';return;}
   const max=Math.max(1,...rows.flatMap(row=>[row.sales,row.demos]));
@@ -1011,7 +1049,18 @@ async function drawTerritory(){
     const {features,level}=await queryTerritory();if(request!==territoryRequest)return;
     lastMapExtentKey=viewKey;
     activeTerritoryLevel=level;activeCoverageCodes=getCoverageCodes();territoryLayer.clearLayers();currentTerritoryFeatures=features;
-    if(!features.length){if(map.hasLayer(territoryLayer))territoryLayer.remove();$("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección.";await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();return;}
+    if(!features.length){
+      territoryLayer.clearLayers();
+      currentTerritoryFeatures=[];
+      activeMapValues.clear();
+      activeMapScale={min:0,max:0};
+      if(map.hasLayer(territoryLayer))territoryLayer.remove();
+      if(map.hasLayer(ruralTerritoryLayer))ruralTerritoryLayer.remove();
+      renderMapLegend();
+      $("#mapLevelTag").textContent="Sin geometría para la selección";
+      $("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección. No se conservan límites de una consulta anterior.";
+      await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();return;
+    }
     const geoFeatures=features.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
     territoryLayer.addData({type:"FeatureCollection",features:geoFeatures});prepareMapColorScale(geoFeatures);territoryLayer.setStyle(feature=>territoryStyle(feature));renderMapLegend();
     territoryLayer.eachLayer(layer=>{layer.on("click",()=>applyPolygonSelection(layer.feature,level));bindTerritoryHover(layer,level);});
@@ -1028,9 +1077,12 @@ async function drawTerritory(){
     }
   }catch(error){
     if(request!==territoryRequest)return;
-    territoryLayer.clearLayers();currentTerritoryFeatures=[];if(map.hasLayer(territoryLayer))territoryLayer.remove();
+    territoryLayer.clearLayers();currentTerritoryFeatures=[];activeMapValues.clear();activeMapScale={min:0,max:0};
+    if(map.hasLayer(territoryLayer))territoryLayer.remove();
     if(ruralTerritoryLayer&&map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);
-    $("#territoryHint").textContent="No se pudo cargar la cartografía administrativa de UPRA: "+error.message;
+    renderMapLegend();
+    $("#mapLevelTag").textContent="Cartografía no disponible";
+    $("#territoryHint").textContent="No se pudo cargar la cartografía administrativa de UPRA: "+error.message+" No se conserva la geometría de una selección anterior.";
     await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();
   }
 }
@@ -1076,7 +1128,7 @@ async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDeta
     outFields="DPTOMPIO,CODIGO_VER,NOM_DEP,NOMB_MPIO,NOMBRE_VER,VIGENCIA,FUENTE,DESCRIPCIO,AREA_HA";
   }else if(mode==="corregimiento"&&f.muni==="76001"){
     endpoint="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5/query";where="1=1";
-    label="Corregimientos · cartografía SIG3 de Santiago de Cali";sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5";outFields="gid,id_correg,corregimie";
+    label="Corregimientos · capa SIG3 de referencia de Santiago de Cali (no oficial)";sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5";outFields="gid,id_correg,corregimie";
   }else{
     fallback();$("#territoryHint").textContent=mode==="vereda"?"No hay una capa veredal local validada para este municipio. La cobertura rural disponible corresponde a municipios del Valle del Cauca.":"La capa conectada de corregimientos corresponde únicamente a Santiago de Cali. No se dibujan límites aproximados para otros municipios.";
     $("#mapLevelTag").textContent="Detalle rural · sin capa disponible";$("#mapLegendContent").innerHTML="<strong>Sin cartografía rural para esta selección</strong><div class='map-legend-range'><span>Se conserva el límite administrativo UPRA.</span></div>";return;
@@ -1089,7 +1141,7 @@ async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDeta
     activeRuralSource={label,url:sourceUrl,mode};const palette=["#e6a23c","#5aa9e6","#b28bd7","#e879a9","#69b78a","#d18d55","#7f9de0","#b6a34b"];
     features.forEach((feature,index)=>{
       const geo=L.esri.Util.arcgisToGeoJSON(feature),a=feature.attributes||{},name=a.NOMBRE_VER||a.corregimie||"Unidad rural";
-      const source=a.FUENTE||"Fuente no informada en atributos",year=a.VIGENCIA||"No informada",municipality=a.NOMB_MPIO||"Santiago de Cali";
+      const source=a.FUENTE||"Fuente/autoría no informada en atributos",year=a.VIGENCIA||"No informada",municipality=a.NOMB_MPIO||"Santiago de Cali";
       L.geoJSON(geo,{style:{color:"#dce8df",weight:1.1,fillColor:palette[index%palette.length],fillOpacity:.58}})
         .bindTooltip(name,{permanent:true,direction:"center",className:"territory-label"})
         .bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(municipality)+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year)).addTo(ruralTerritoryLayer);
@@ -1097,7 +1149,7 @@ async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDeta
     if(request!==territoryRequest)return;if(map.hasLayer(territoryLayer))map.removeLayer(territoryLayer);ruralTerritoryLayer.addTo(map);
     const bounds=ruralTerritoryLayer.getBounds();if(fitMap&&bounds.isValid())map.fitBounds(bounds.pad(.05),{maxZoom:11});
     $("#mapLevelTag").textContent="Vista rural · "+features.length+" polígonos";
-    $("#territoryHint").textContent="Detalle rural consultado desde cartografía local. Los indicadores del panel siguen siendo municipales; no se distribuyen entre veredas o corregimientos.";
+    $("#territoryHint").textContent="Cartografía rural de referencia. No equivale a un deslinde oficial ni acredita vigencia jurídica. Los indicadores del panel siguen siendo municipales; no se distribuyen entre veredas o corregimientos.";
     $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div><div class='map-legend-range'><a href='"+escapeHtml(sourceUrl)+"' target='_blank' rel='noopener'>Consultar servicio de origen</a></div>";
   }catch(error){
     if(request!==territoryRequest)return;fallback();$("#mapLevelTag").textContent="Detalle rural · consulta no disponible";
