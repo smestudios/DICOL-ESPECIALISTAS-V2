@@ -2,14 +2,14 @@
 
 ## Fuentes conectadas
 
-- **Veredas del Valle del Cauca:** servicio ArcGIS `CARTOGRAFIA_BASE/FeatureServer/4`. Campos usados: `DPTOMPIO`, `NOMBRE_VER`, `VIGENCIA`, `FUENTE` y `AREA_HA`. La consulta filtra por el código municipal seleccionado y excluye filas cuya cadena `FUENTE` contenga “DANE”; además, conserva únicamente cadenas que mencionan POT, PBOT, EOT, acuerdo o alcaldía.
-- **Corregimientos de Santiago de Cali:** servicio ArcGIS `Mapa_sig_3_WFL1/FeatureServer/5`, capa `Corregimientos`. Campos usados: `gid`, `id_correg` y `corregimie`. La capa tiene 15 polígonos según su servicio publicado.
+- **Veredas del Valle del Cauca (referencia local):** servicio ArcGIS `CARTOGRAFIA_BASE/FeatureServer/4`. Campos usados: `DPTOMPIO`, `NOMBRE_VER`, `VIGENCIA`, `FUENTE` y `AREA_HA`. La consulta filtra por el código municipal seleccionado y excluye filas cuya cadena `FUENTE` contenga “DANE”; además, conserva únicamente cadenas que mencionan POT, PBOT, EOT, acuerdo o alcaldía. Esta regla no demuestra por sí misma el origen real de los polígonos.
+- **Corregimientos de Santiago de Cali (referencia SIG3):** servicio ArcGIS `Mapa_sig_3_WFL1/FeatureServer/5`, capa `Corregimientos`. Campos usados: `gid`, `id_correg` y `corregimie`. Se muestra como referencia y no como deslinde oficial, porque el servicio consultado no acredita en sus metadatos productor institucional, acto administrativo, escala y licencia.
 
 ## Cobertura y límites de uso
 
-La capa veredal es una compilación local y su metadata pública no identifica de forma suficiente productor, escala, licencia y acto administrativo para cada polígono. El filtro de texto sobre `FUENTE` es una regla de exclusión del visor; no demuestra por sí solo que el polígono esté jurídicamente validado, vigente o libre de cualquier insumo DANE.
+La capa veredal es una compilación local. Su metadata pública no identifica de forma suficiente productor, escala, licencia ni acto administrativo para cada polígono. El filtro de texto sobre `FUENTE` es una exclusión técnica solicitada para evitar registros que declaren DANE; no certifica que la geometría esté jurídicamente validada, vigente o libre de cualquier insumo externo. La capa se limita al Valle del Cauca y se presenta como referencia.
 
-La capa de corregimientos se limita a Santiago de Cali. Su servicio identifica los atributos de la capa, pero no aporta por sí solo un acto administrativo, escala o licencia suficientes para tratarla como límite jurídico definitivo.
+La capa de corregimientos se limita a Santiago de Cali. El servicio identifica atributos geométricos, pero no aporta por sí solo un acto administrativo, escala, licencia ni productor institucional suficientes para tratarla como límite oficial. Por eso se rotula como referencia SIG3, no oficial.
 
 El visor solo consulta el municipio seleccionado. Si la capa no cubre el municipio, conserva la geometría administrativa UPRA y muestra un aviso; no dibuja polígonos aproximados ni reutiliza la geometría rural de otra selección.
 
