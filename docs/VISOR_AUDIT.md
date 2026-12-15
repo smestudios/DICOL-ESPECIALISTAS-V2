@@ -14,7 +14,6 @@ El VISOR separa cartografía administrativa, estadísticas agropecuarias y regis
 | Departamento / municipios | Disponible | Cartografía UPRA y estadísticas con código municipal/departamental coincidente. |
 | Veredas | Referencia parcial | Solo municipios cubiertos por la capa local del Valle del Cauca y registros que pasan el filtro de fuente configurado. No es deslinde oficial ni cobertura nacional. |
 | Corregimientos | Referencia parcial | Solo Santiago de Cali. La capa SIG3 se identifica como no oficial y no se extrapola a otros municipios. |
-| Provincias / subregiones | Deshabilitada | No existe una división provincial uniforme ni una capa validada para todos los departamentos. Se habilitará únicamente con fuente, productor, acto administrativo, escala, licencia y municipios integrantes documentados. |
 
 No se usan geometrías rurales del DANE. Los códigos DIVIPOLA se mantienen como llaves de relación para vincular registros y estadísticas; no son polígonos rurales.
 
@@ -54,7 +53,7 @@ La revisión del código y los controles estáticos no sustituyen una prueba fun
 1. Abrir Colombia y cada uno de los seis departamentos objetivo.
 2. Seleccionar varios municipios y volver a Colombia.
 3. Cambiar rápidamente entre municipios y niveles rural/administrativo.
-4. Verificar los casos cubiertos y no cubiertos de veredas y corregimientos.
+4. Verificar los casos cubiertos de Cali, Pasto e Ibagué y probar un municipio sin servicio de corregimientos para confirmar que no se dibujen límites ajenos.
 5. Confirmar que los indicadores EVA, UPRA e IDEAM cargan o muestran su error sin sustituir datos.
 6. Verificar ventas, demostraciones y aliados con y sin coordenadas.
 7. Guardar una actividad, una venta y una ubicación con coordenadas válidas; intentar coordenadas incompletas o fuera de rango y confirmar el rechazo.
