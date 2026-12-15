@@ -26,10 +26,13 @@ Esta versión mantiene los módulos administrativos existentes y agrega **VISOR 
 
 - La interfaz consulta las capas de UPRA: departamentos (MapServer/7) y municipios (MapServer/8), con el código DIVIPOLA.
 - Longitud es X y latitud es Y. Para dibujar en Leaflet se usa primero Y y luego X.
-- Los puntos de tienda con coordenadas disponibles aparecen en el modo inicial; los puntos con conflicto o sin coordenadas quedan fuera del mapa.
+- Los puntos de aliados se leen exclusivamente de `UbicacionesAliados` en Google Sheets y solo se dibujan si tienen coordenadas válidas y `visible_en_mapa=true`. Si la API falla o no hay puntos, el visor no sustituye los datos con ubicaciones estáticas antiguas.
 - Las ventas SELL THROUGH y las actividades históricas no se geolocalizan automáticamente con el municipio del aliado. Debe ingresarse el lugar real de la operación.
-- La capa de corregimientos/centros poblados no se habilita en esta versión: el recurso oficial específico debe validarse antes de incorporarlo.
-- Sin configurar `visorAppsScriptUrl`, el mapa de referencia y los filtros iniciales funcionan en modo lectura; los formularios de guardado quedan deshabilitados hasta conectar el nuevo Sheets.
+- El detalle de veredas está limitado a las geometrías locales disponibles en municipios del Valle del Cauca y filtra registros cuyo campo `FUENTE` menciona DANE. Ese filtro textual no certifica por sí solo la procedencia jurídica ni la vigencia.
+- El detalle de corregimientos usa la capa SIG3 disponible para Santiago de Cali. No se extrapola a otros municipios.
+- Provincias/subregiones permanecen desactivadas: no existe una división nacional uniforme validada para esta vista.
+- Las estadísticas de EVA, frontera agrícola e IDEAM siguen siendo municipales o departamentales; no se distribuyen artificialmente entre veredas o corregimientos.
+- Sin configurar `visorAppsScriptUrl`, el mapa público funciona en modo lectura y no muestra cifras comerciales ni puntos de aliados de respaldo; los formularios de guardado quedan deshabilitados.
 
 ## Seguridad
 
