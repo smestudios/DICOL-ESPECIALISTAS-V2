@@ -7,7 +7,7 @@ VISOR usa tres grupos de fuentes públicas para calcular estadísticas territori
 1. **Cartografía administrativa UPRA**
    - Departamentos: servicio de referencia geográfica, capa 7.
    - Municipios: servicio de referencia geográfica, capa 8.
-   - El área total mostrada se calcula a partir de la geometría del polígono consultado y se expresa en hectáreas.
+   - El área total utiliza el atributo `areaha` publicado por UPRA (hectáreas); si no está disponible, se calcula como respaldo a partir de la geometría.
 
 2. **UPRA – EVA, Base Agrícola 2019–2025**
    - Recurso público: `uejq-wxrr` en Datos Abiertos Colombia.
@@ -21,17 +21,17 @@ VISOR usa tres grupos de fuentes públicas para calcular estadísticas territori
 
 4. **IDEAM – Cobertura de la tierra 2024**
    - Servicio: `https://visualizador.ideam.gov.co/gisserver/rest/services/Estado_Cobertura_Tierra/MapServer/10`
-   - Pastos: códigos 231 (limpios), 232 (arbolados) y 233 (enmalezados).
-   - Mosaicos separados: 242, 243 y 244. No se suman al indicador de pastos/potreros para evitar confundir coberturas mixtas con áreas de pasto puro.
+   - El campo de clasificación es `categoria`: 231 (pastos limpios), 232 (pastos arbolados), 233 (pastos enmalezados).
+   - Mosaicos separados: categorías 242, 243 y 244. No se suman al indicador de pastos/potreros para evitar confundir coberturas mixtas con áreas de pasto puro.
 
 ## Qué muestra el mapa
 
 - Al pasar el mouse sobre un departamento o municipio aparece una ficha con área total, frontera agrícola, área sembrada EVA 2025, pastos IDEAM 2024 y los principales cultivos.
 - Al seleccionar un territorio, el panel lateral muestra los indicadores y el ranking de hasta diez cultivos con área sembrada, cosechada, producción y rendimiento calculado.
-- Los datos municipales EVA se consultan al entrar a un departamento y se conservan en memoria de la página mientras el usuario navega.
+- Los datos municipales EVA se consultan al entrar a un departamento y se conservan en memoria de la página mientras el usuario navega. Las consultas agregadas agrupan por los códigos y cultivos incluidos en la selección, sin sumar un nombre no incluido en `GROUP BY`.
 - Las superficies se identifican por fuente y periodo. Los valores ausentes se muestran como «—» o «Sin información», no como cero.
 
-## Inventario pecuario
+## Detalle rural y provincias\n\n- Veredas: capa local del Valle del Cauca, limitada a municipios que devuelvan polígonos bajo el filtro de fuente configurado. La cadena `FUENTE` se usa para excluir referencias textuales a DANE y conservar referencias POT/PBOT/EOT/acuerdo/alcaldía; no constituye una certificación legal de cada geometría.\n- Corregimientos: capa SIG3 de Santiago de Cali (`Mapa_sig_3_WFL1/FeatureServer/5`). No se extrapola a otros municipios.\n- Provincias/subregiones: selector desactivado hasta contar con una capa validada por departamento y su acto de creación.\n- En todas las vistas rurales, las estadísticas siguen al nivel municipal/departamental. No se prorratean entre veredas o corregimientos.\n\n## Inventario pecuario
 
 UPRA publica la **Base Pecuaria 2019–2025** por separado en la página EVA 2025:
 
