@@ -13,6 +13,32 @@ const EVA_LIVESTOCK_FILE = "https://upra.gov.co/sites/default/files/2026-05/Base
 const EVA_REFERENCE_YEAR = 2025;
 const FRONTIER_LAYER = "https://sig.upra.gov.co/server/rest/services/ordenamiento_productivo/frontera_agricola/MapServer/0";
 const IDEAM_COVERAGE_LAYER = "https://visualizador.ideam.gov.co/gisserver/rest/services/Estado_Cobertura_Tierra/MapServer/10";
+const CORREGIMIENTO_SOURCES = {
+  "76001": {
+    endpoint:"https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Corregimientos_Cali/FeatureServer/0/query",
+    sourceUrl:"https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Corregimientos_Cali/FeatureServer/0",
+    outFields:"FID,id_correg,corregimie", nameField:"corregimie",
+    municipality:"Santiago de Cali", department:"Valle del Cauca",
+    sourceLabel:"Servicio Corregimientos_Cali · referencia municipal",
+    sourceStatus:"El servicio no publica productor, acto administrativo ni escala en sus metadatos."
+  },
+  "52001": {
+    endpoint:"https://services3.arcgis.com/Xz7KwnuStuAtkWz2/ArcGIS/rest/services/Ecosistemas_principales_Pasto_WFL1/FeatureServer/1/query",
+    sourceUrl:"https://services3.arcgis.com/Xz7KwnuStuAtkWz2/ArcGIS/rest/services/Ecosistemas_principales_Pasto_WFL1/FeatureServer/1",
+    outFields:"FID,Corregimie", nameField:"Corregimie",
+    municipality:"Pasto", department:"Nariño",
+    sourceLabel:"Secretaría de Planeación municipal · Alcaldía de Pasto",
+    sourceStatus:"La capa identifica su dependencia responsable y describe la división rural municipal."
+  },
+  "73001": {
+    endpoint:"https://services7.arcgis.com/dky8sxmuaUSlXW9a/ArcGIS/rest/services/G1__Modelo_Territorial_WFL1/FeatureServer/8/query",
+    sourceUrl:"https://services7.arcgis.com/dky8sxmuaUSlXW9a/ArcGIS/rest/services/G1__Modelo_Territorial_WFL1/FeatureServer/8",
+    outFields:"OBJECTID,Id,Nombre", nameField:"Nombre",
+    municipality:"Ibagué", department:"Tolima",
+    sourceLabel:"Servicio del Modelo Territorial municipal de Ibagué",
+    sourceStatus:"El servicio describe el modelo territorial municipal; sus metadatos no detallan acto administrativo ni licencia."
+  }
+};
 const ALLY_ICON_URL = "assets/images/visor/aliado-pin.svg";
 const $ = (selector) => document.querySelector(selector);
 let map, territoryLayer, partnerMarkerLayer, salesMarkerLayer, demoMarkerLayer, allyMarkerIcon, ruralTerritoryLayer;
@@ -1154,30 +1180,45 @@ async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDeta
     where="DPTOMPIO='"+f.muni+"' AND FUENTE IS NOT NULL AND FUENTE NOT LIKE '%DANE%' AND (FUENTE LIKE '%POT%' OR FUENTE LIKE '%PBOT%' OR FUENTE LIKE '%EOT%' OR FUENTE LIKE '%ACUERDO%' OR FUENTE LIKE '%ALCALD%')";
     label="Veredas · cartografía local del Valle del Cauca";sourceUrl="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4";
     outFields="DPTOMPIO,CODIGO_VER,NOM_DEP,NOMB_MPIO,NOMBRE_VER,VIGENCIA,FUENTE,DESCRIPCIO,AREA_HA";
-  }else if(mode==="corregimiento"&&f.muni==="76001"){
-    endpoint="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5/query";where="1=1";
-    label="Corregimientos · capa SIG3 de referencia de Santiago de Cali (no oficial)";sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5";outFields="gid,id_correg,corregimie";
+  }else if(mode==="corregimiento"&&CORREGIMIENTO_SOURCES[f.muni]){
+    const source=CORREGIMIENTO_SOURCES[f.muni];
+    endpoint=source.endpoint;where="1=1";label="Corregimientos · "+source.municipality+", "+source.department;
+    sourceUrl=source.sourceUrl;outFields=source.outFields;
   }else{
-    fallback();$("#territoryHint").textContent=mode==="vereda"?"No hay una capa veredal local validada para este municipio. La cobertura rural disponible corresponde a municipios del Valle del Cauca.":"La capa conectada de corregimientos corresponde únicamente a Santiago de Cali. No se dibujan límites aproximados para otros municipios.";
-    $("#mapLevelTag").textContent="Detalle rural · sin capa disponible";$("#mapLegendContent").innerHTML="<strong>Sin cartografía rural para esta selección</strong><div class='map-legend-range'><span>Se conserva el límite administrativo UPRA.</span></div>";return;
+    fallback();
+    const selectedName=selectedMunicipalityName(f.muni)||f.muni;
+    $("#territoryHint").textContent=mode==="vereda"
+      ?"No hay una capa veredal documentada para este municipio. La cobertura local disponible corresponde a municipios del Valle del Cauca."
+      :"Todavía no hay una fuente municipal documentada para los corregimientos de "+selectedName+". La cobertura nacional se construye progresivamente con cartografía municipal publicada; no se dibujan límites aproximados ni se usa una geometría de otro municipio.";
+    $("#mapLevelTag").textContent="Corregimientos · fuente pendiente";
+    $("#mapLegendContent").innerHTML="<strong>Sin capa municipal documentada</strong><div class='map-legend-range'><span>Se conserva el límite administrativo UPRA.</span></div><div class='map-legend-range'><span>Fuentes identificadas actualmente: Cali, Pasto e Ibagué.</span></div>";
+    return;
   }
   const params=new URLSearchParams({where,outFields,returnGeometry:"true",outSR:"4326",returnExceededLimitFeatures:"true",f:"json"});
   try{
     const data=await fetchJson(endpoint+"?"+params.toString());if(request!==territoryRequest)return;
     const features=(data.features||[]).filter(feature=>{const a=feature.attributes||{};return mode!=="vereda"||(!/DANE/i.test(clean(a.FUENTE))&&/(POT|PBOT|EOT|ACUERDO|ALCALD)/i.test(clean(a.FUENTE)));});
     if(!features.length)throw new Error("La capa no devolvió polígonos para el municipio seleccionado.");
+    const corregimientoSource=mode==="corregimiento"?CORREGIMIENTO_SOURCES[f.muni]:null;
     activeRuralSource={label,url:sourceUrl,mode};const palette=["#e6a23c","#5aa9e6","#b28bd7","#e879a9","#69b78a","#d18d55","#7f9de0","#b6a34b"];
     features.forEach((feature,index)=>{
-      const geo=L.esri.Util.arcgisToGeoJSON(feature),a=feature.attributes||{},name=a.NOMBRE_VER||a.corregimie||"Unidad rural";
-      const source=a.FUENTE||"Fuente/autoría no informada en atributos",year=a.VIGENCIA||"No informada",municipality=a.NOMB_MPIO||"Santiago de Cali";
+      const geo=L.esri.Util.arcgisToGeoJSON(feature),a=feature.attributes||{};
+      const name=corregimientoSource?clean(a[corregimientoSource.nameField]):(a.NOMBRE_VER||a.corregimie||"Unidad rural");
+      const source=corregimientoSource?corregimientoSource.sourceLabel:(a.FUENTE||"Fuente/autoría no informada en atributos");
+      const year=corregimientoSource?"Metadato de servicio · revisar fuente":(a.VIGENCIA||"No informada");
+      const municipality=corregimientoSource?corregimientoSource.municipality:(a.NOMB_MPIO||"Municipio seleccionado");
+      const sourceStatus=corregimientoSource?corregimientoSource.sourceStatus:"Cartografía local de referencia; verificar acto y vigencia.";
+      if(!name)return;
       L.geoJSON(geo,{style:{color:"#dce8df",weight:1.1,fillColor:palette[index%palette.length],fillOpacity:.58}})
         .bindTooltip(name,{permanent:true,direction:"center",className:"territory-label"})
-        .bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(municipality)+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year)).addTo(ruralTerritoryLayer);
+        .bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(municipality)+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year)+"<br>"+escapeHtml(sourceStatus)).addTo(ruralTerritoryLayer);
     });
     if(request!==territoryRequest)return;if(map.hasLayer(territoryLayer))map.removeLayer(territoryLayer);ruralTerritoryLayer.addTo(map);
     const bounds=ruralTerritoryLayer.getBounds();if(fitMap&&bounds.isValid())map.fitBounds(bounds.pad(.05),{maxZoom:11});
     $("#mapLevelTag").textContent="Vista rural · "+features.length+" polígonos";
-    $("#territoryHint").textContent="Cartografía rural de referencia. No equivale a un deslinde oficial ni acredita vigencia jurídica. Los indicadores del panel siguen siendo municipales; no se distribuyen entre veredas o corregimientos.";
+    $("#territoryHint").textContent=mode==="corregimiento"
+      ?"Corregimientos municipales consultados desde una fuente local identificada. La cobertura nacional aún es parcial: solo se dibujan municipios con servicio documentado. Los indicadores estadísticos siguen siendo municipales y no se distribuyen entre corregimientos."
+      :"Cartografía veredal de referencia. No equivale a un deslinde oficial ni acredita vigencia jurídica. Los indicadores del panel siguen siendo municipales; no se distribuyen entre veredas.";
     $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div><div class='map-legend-range'><a href='"+escapeHtml(sourceUrl)+"' target='_blank' rel='noopener'>Consultar servicio de origen</a></div>";
   }catch(error){
     if(request!==territoryRequest)return;fallback();$("#mapLevelTag").textContent="Detalle rural · consulta no disponible";
