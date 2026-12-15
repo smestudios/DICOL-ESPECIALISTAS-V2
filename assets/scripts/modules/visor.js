@@ -17,7 +17,7 @@ const ALLY_ICON_URL = "assets/images/visor/aliado-pin.svg";
 const INITIAL_POINTS = [{"id":"UBI-0003","ally":"SERVIINOVA","name":"SERVIINOVA","dept":"Valle del Cauca","muni":"Tuluá","code":"76834","x":-76.187433,"y":4.076361,"status":"CONFIRMADA"},{"id":"UBI-0004","ally":"AGROETEK","name":"AGROETEK – sede Cartago","dept":"Valle del Cauca","muni":"Cartago","code":"76147","x":-75.91541582446219,"y":4.745597804742245,"status":"CONFIRMADA"},{"id":"UBI-0005","ally":"DRONMAG","name":"DRONMAG","dept":"Antioquia","muni":"Puerto Berrío","code":"05579","x":-74.400914,"y":6.489244,"status":"CONFIRMADA"},{"id":"UBI-0006","ally":"SIATC","name":"SIATC – Yopal","dept":"Casanare","muni":"Yopal","code":"85001","x":-72.40819021942332,"y":5.331208613490684,"status":"CONFIRMADA"},{"id":"UBI-0007","ally":"DRONES PIEDEMONTE","name":"DRONES PIEDEMONTE","dept":"Casanare","muni":"Pore","code":"85263","x":-71.998939,"y":5.72997,"status":"CONFIRMADA"},{"id":"UBI-0008","ally":"ADN AGRICULTURA","name":"ADN AGRICULTURA","dept":"Meta","muni":"Villavicencio","code":"50001","x":-73.66457831099598,"y":4.092875393566258,"status":"CONFIRMADA"},{"id":"UBI-0009","ally":"ACRE","name":"ACRE","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"CONFIRMADA"},{"id":"UBI-0010","ally":"AGROPECUARIA AGROUNION","name":"AGROPECUARIA AGROUNION","dept":"Magdalena","muni":"Plato","code":"47555","x":-74.785216,"y":9.788866,"status":"CONFIRMADA"},{"id":"UBI-0011","ally":"DRONTEC","name":"DRONTEC","dept":"Santander","muni":"San Gil","code":"68679","x":-73.12718,"y":6.541716,"status":"CONFIRMADA"},{"id":"UBI-0013","ally":"ROYAL CONDOR","name":"ROYAL CONDOR","dept":"Meta","muni":"Puerto López","code":"50573","x":-72.961828,"y":4.084466,"status":"CONFIRMADA"},{"id":"UBI-0014","ally":"SAF","name":"SAF","dept":"Meta","muni":"Granada","code":"50313","x":-73.706646,"y":3.546646,"status":"CONFIRMADA"},{"id":"UBI-0019","ally":"SIATC","name":"SIATC – Granada","dept":"Meta","muni":"Granada","code":"50313","x":-73.706619,"y":3.546596,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0020","ally":"SIATC","name":"SIATC – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.86886876737726,"y":8.769432337946958,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0025","ally":"MAPAGRO","name":"MAPAGRO – Montería","dept":"Córdoba","muni":"Montería","code":"23001","x":-75.868702,"y":8.769599,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"},{"id":"UBI-0033","ally":"ACRE","name":"ACRE Colombia – Bogotá","dept":"Bogotá D.C.","muni":"Bogotá, D.C.","code":"11001","x":-74.05821649620941,"y":4.688345433658246,"status":"COORDENADA_DJI_POR_VALIDAR_CON_DIRECCION"}];
 
 const $ = (selector) => document.querySelector(selector);
-let map, territoryLayer, partnerMarkerLayer, allyMarkerIcon;
+let map, territoryLayer, partnerMarkerLayer, salesMarkerLayer, demoMarkerLayer, allyMarkerIcon;
 let activeCoverageCodes = new Set();
 let activeMapValues = new Map();
 let activeMapMetric = "coverage";
@@ -65,7 +65,8 @@ function currentFilters() {
     partner: $("#filterPartner").value,
     year: $("#filterYear").value,
     quarter: $("#filterQuarter").value,
-    type: $("#filterType").value
+    type: $("#filterType").value,
+    crop: $("#filterCrop")?.value || ""
   };
 }
 function selectedDepartmentName(code) { return departments.find(d=>d.code===code)?.name || ""; }
@@ -106,6 +107,7 @@ function territoryInfo(row) {
   }
   return {deptCode,muniCode};
 }
+function matchCrop(row,f) { return !f.crop || normalizeText(row.cultivo||"")===normalizeText(f.crop); }
 function matchGeo(row,f) {
   const info=territoryInfo(row);
   return (!f.dept || info.deptCode===f.dept) &&
@@ -146,7 +148,7 @@ function filteredLocationPoints() {
 function filteredSales() {
   const f=currentFilters();
   if(!["all","sales"].includes(f.type)) return [];
-  return (appData.salesDetails||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchPeriod(r,f,"fecha_venta"));
+  return (appData.salesDetails||[]).filter(r=>matchGeo(r,f)&&matchPartner(r,f)&&matchPeriod(r,f,"fecha_venta")&&matchCrop(r,f));
 }
 function isSmallDemoActivity(row) {
   const type=normalizeText([row.tipo_actividad,row.subtipo_actividad].join(" "));
@@ -230,6 +232,7 @@ function mapMetricValue(feature) {
   if(activeMapMetric==="production") return metrics.productionT;
   if(activeMapMetric==="frontier") return metrics.frontierHa;
   if(activeMapMetric==="pasture") return metrics.pastureHa;
+  if(activeMapMetric==="crop") return (metrics.crops||[]).find(c=>normalizeText(c.name)===normalizeText($("#mapCrop")?.value||""))?.areaSown ?? null;
   const f=currentFilters();
   const rows=activeMapMetric==="sales"?getChartSalesRows():activeMapMetric==="demos"?getChartActivityRows().filter(isDemoActivity):filteredLocationRows();
   return rows.reduce((sum,row)=>{
@@ -635,19 +638,22 @@ function territoryMetricsFromLayer(layer,level) {
   const evaMap=level==="department"?territorialStats.evaByDepartment:(evaMunicipalityByDepartment.get(deptCode)||new Map());
   const frontier=areaMap.get(code)||{};
   const pasture=pastureMap.get(code)||{};
+  const allCrops=evaMap.get(code)||[];
+  const selectedCrop=currentFilters().crop;
+  const crops=selectedCrop?allCrops.filter(c=>normalizeText(c.name)===normalizeText(selectedCrop)):allCrops;
   return {
     code,deptCode,
     areaTotalHa:geoJSONAreaHa(feature.geometry),
     frontierHa:number(frontier.areaHa),
-    cultivatedHa:evaMap.has(code)?evaMap.get(code).reduce((sum,c)=>sum+(c.areaSown||0),0):null,
-    harvestedHa:evaMap.has(code)?evaMap.get(code).reduce((sum,c)=>sum+(c.areaHarvested||0),0):null,
-    productionT:evaMap.has(code)?evaMap.get(code).reduce((sum,c)=>sum+(c.production||0),0):null,
+    cultivatedHa:evaMap.has(code)?crops.reduce((sum,c)=>sum+(c.areaSown||0),0):null,
+    harvestedHa:evaMap.has(code)?crops.reduce((sum,c)=>sum+(c.areaHarvested||0),0):null,
+    productionT:evaMap.has(code)?crops.reduce((sum,c)=>sum+(c.production||0),0):null,
     pastureHa:number(pasture.pastureHa),
     pastureMosaicHa:number(pasture.pastureMosaicHa),
     cleanPastureHa:number(pasture.cleanPastureHa),
     treePastureHa:number(pasture.treePastureHa),
     weedyPastureHa:number(pasture.weedyPastureHa),
-    crops:evaMap.get(code)||[]
+    crops
   };
 }
 function aggregateTerritoryMetrics(records) {
@@ -928,8 +934,26 @@ function refreshMapTheme() {
   territoryLayer.setStyle(feature=>territoryStyle(feature));
   renderMapLegend();
 }
+function populateCropFilters(){
+ const names=new Set();territorialStats.evaByDepartment.forEach(rows=>(rows||[]).forEach(c=>names.add(c.name)));
+ evaMunicipalityByDepartment.forEach(group=>group.forEach(rows=>(rows||[]).forEach(c=>names.add(c.name))));
+ [$("#filterCrop"),$("#mapCrop")].filter(Boolean).forEach(select=>{const current=select.value;const first=select.id==="filterCrop"?'<option value="">Todos los cultivos</option>':'<option value="">Selecciona cultivo</option>';select.innerHTML=first+[...names].sort((a,b)=>a.localeCompare(b,"es")).map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");if([...names].includes(current))select.value=current;});
+}
+function drawCommercialMarkers(){
+ if(!map||!salesMarkerLayer||!demoMarkerLayer)return;salesMarkerLayer.clearLayers();demoMarkerLayer.clearLayers();
+ if($("#toggleSalesLayer")?.checked)getChartSalesRows().forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#fff1f2",weight:1.5,fillColor:"#e11d48",fillOpacity:.9}).bindPopup("<strong>Venta DICOL</strong><br>"+escapeHtml(row.modelo||"Modelo sin dato")+" · "+escapeHtml(row.cantidad||1)+" unidad(es)<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha_venta||"")).addTo(salesMarkerLayer);});
+ if($("#toggleDemosLayer")?.checked)getChartActivityRows().filter(isDemoActivity).forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#ecfeff",weight:1.5,fillColor:"#0891b2",fillOpacity:.9}).bindPopup("<strong>Demostración DICOL</strong><br>"+escapeHtml(row.tipo_actividad||"Actividad")+"<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha||"")).addTo(demoMarkerLayer);});
+}
+function renderTimeline(){
+ const target=$("#timelineChart");if(!target)return;const from=$("#timelineFrom")?.value||"",to=$("#timelineTo")?.value||"",groups=new Map();
+ const add=(date,key,value)=>{const month=clean(date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(month)||from&&month<from.slice(0,7)||to&&month>to.slice(0,7))return;if(!groups.has(month))groups.set(month,{month,sales:0,demos:0});groups.get(month)[key]+=value;};
+ getChartSalesRows().forEach(r=>add(r.fecha_venta,"sales",number(r.cantidad)||0));getChartActivityRows().filter(isDemoActivity).forEach(r=>add(r.fecha,"demos",1));
+ const rows=[...groups.values()].sort((a,b)=>a.month.localeCompare(b.month));if(!rows.length){target.innerHTML='<p class="territory-empty">No hay ventas o demostraciones con fecha para los filtros actuales.</p>';return;}
+ const max=Math.max(1,...rows.flatMap(r=>[r.sales,r.demos]));target.innerHTML=rows.map(r=>'<div class="timeline-row"><span>'+escapeHtml(r.month)+'</span><div class="timeline-bars"><i class="timeline-sales-bar" style="width:'+Math.max(1,r.sales/max*100)+'%"></i><i class="timeline-demos-bar" style="width:'+Math.max(1,r.demos/max*100)+'%"></i></div><b>'+formatTerritoryNumber(r.sales)+' / '+formatTerritoryNumber(r.demos)+'</b></div>').join("");
+}
+function wireTimeline(){["#timelineFrom","#timelineTo"].forEach(id=>$(id)?.addEventListener("change",renderTimeline));$("#timelineAll")?.addEventListener("click",()=>{$("#timelineFrom").value="";$("#timelineTo").value="";renderTimeline();});}
 function updateTerritoryAnalytics() {
-  renderTerritoryAnalytics();
+  renderTerritoryAnalytics();renderTimeline();
 }
 
 function applyPolygonSelection(feature,level) {
@@ -1002,6 +1026,7 @@ async function drawTerritory() {
       map.fitBounds(bounds.pad(0.06),{maxZoom});
     }
     await drawPartnerMarkers();
+    drawCommercialMarkers();populateCropFilters();
     drawTerritoryLabels();
     updateSummary();
     updateTerritoryAnalytics();
@@ -1034,8 +1059,12 @@ function initMap() {
   }).addTo(map);
   partnerMarkerLayer=L.layerGroup().addTo(map);
   map.on('zoomend',drawTerritoryLabels);
-  const metricSelect=$("#mapMetric");
-  if(metricSelect) metricSelect.addEventListener("change",()=>{activeMapMetric=metricSelect.value;prepareMapColorScale(currentTerritoryFeatures.map(feature=>L.esri.Util.arcgisToGeoJSON(feature)));territoryLayer.setStyle(feature=>territoryStyle(feature));renderMapLegend();});
+  salesMarkerLayer=L.layerGroup().addTo(map);demoMarkerLayer=L.layerGroup().addTo(map);
+  const metricSelect=$("#mapMetric"),cropSelect=$("#mapCrop");
+  metricSelect?.addEventListener("change",()=>{activeMapMetric=metricSelect.value;if(cropSelect)cropSelect.hidden=activeMapMetric!=="crop";refreshMapTheme();});
+  cropSelect?.addEventListener("change",refreshMapTheme);
+  $("#toggleSalesLayer")?.addEventListener("change",drawCommercialMarkers);
+  $("#toggleDemosLayer")?.addEventListener("change",drawCommercialMarkers);
   drawTerritory();
 }
 
@@ -1085,7 +1114,7 @@ async function loadApiData() {
     apiReady=false;
     setStatus("No se pudo conectar al nuevo Sheets",error.message,"error");
   }
-  renderPartnerOptions();
+  renderPartnerOptions();populateCropFilters();drawCommercialMarkers();
   updateSummary();
   updateTerritoryAnalytics();
 }
@@ -1159,7 +1188,7 @@ function wireDataManager() {
   });
 }
 function wireFilters() {
-  ["#filterPartner","#filterYear","#filterQuarter","#filterType"].forEach(sel=>
+  ["#filterPartner","#filterYear","#filterQuarter","#filterType","#filterCrop"].forEach(sel=>
     $(sel).addEventListener("change",refreshTerritory)
   );
   $("#resetFilters").addEventListener("click",()=>{
@@ -1169,6 +1198,7 @@ function wireFilters() {
     $("#filterYear").value="";
     $("#filterQuarter").value="";
     $("#filterType").value="all";
+    $("#filterCrop").value="";
     $("#mapMetric").value="coverage";activeMapMetric="coverage";
     refreshTerritory();
   });
@@ -1177,7 +1207,7 @@ function wireFilters() {
 async function start() {
   try{ await window.dicolAuthReady; }catch(_){ return; }
   renderPartnerOptions();
-  wireFilters();
+  wireFilters();wireTimeline();
   wireDataManager();
   try {
     await loadUPRACatalogs();
