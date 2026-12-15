@@ -227,7 +227,7 @@ const MAP_METRIC_LABELS = {
 };
 function mapMetricValue(feature) {
   const code=featureTerritoryCode(feature,activeTerritoryLevel);
-  if(activeMapMetric==="coverage") return activeCoverageCodes.has(code)?1:0;
+  if(activeMapMetric==="coverage") return apiReady?(activeCoverageCodes.has(code)?1:0):null;
   if(["sales","demos","allies"].includes(activeMapMetric) && !apiReady) return null;
   const metrics=territoryMetricsFromLayer({feature},activeTerritoryLevel);
   if(activeMapMetric==="cultivated") return metrics.cultivatedHa;
@@ -277,7 +277,13 @@ function renderMapLegend() {
   const values=[...activeMapValues.values()].filter(v=>v>0);
   const min=values.length?Math.min(...values):0,max=values.length?Math.max(...values):0;
   const fmt=value=>activeMapMetric==="sales"?"$"+formatTerritoryNumber(value/1000000,1)+" M":formatTerritoryNumber(value,activeMapMetric==="production"?0:1);
-  if(activeMapMetric==="coverage") { target.innerHTML="<strong>"+escapeHtml(label)+"</strong><div class=\"map-legend-ramp\"><i style=\"background:"+palette[0]+"\"></i><i style=\"background:"+palette[4]+"\"></i><i class=\"map-no-data\"></i></div><div class=\"map-legend-range\"><span>Sin registros</span><span>Con registros</span><span>Sin dato</span></div>"; return; }
+  if(activeMapMetric==="coverage") {
+    const status=apiReady
+      ?'<div class="map-legend-range"><span>Sin registros</span><span>Con registros</span><span>Sin dato</span></div>'
+      :'<div class="map-legend-range"><span>Conecta Google Sheets para consultar la cobertura comercial DICOL.</span></div>';
+    target.innerHTML="<strong>"+escapeHtml(label)+"</strong><div class=\"map-legend-ramp\"><i style=\"background:"+palette[0]+"\"></i><i style=\"background:"+palette[4]+"\"></i><i class=\"map-no-data\"></i></div>"+status;
+    return;
+  }
   target.innerHTML='<strong>'+escapeHtml(label)+'</strong><div class="map-legend-ramp">'+palette.map(color=>'<i style="background:'+color+'"></i>').join("")+'<i class="map-no-data"></i></div><div class="map-legend-range"><span>'+escapeHtml(fmt(min))+'</span><span>'+escapeHtml(fmt(max))+'</span><span>Sin dato</span></div>';
 }
 function territoryStyle(feature) {
