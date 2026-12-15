@@ -560,9 +560,9 @@ async function loadFrontierTerritorialStats() {
 }
 async function loadIDEAMPastureStats() {
   const params=new URLSearchParams({
-    where:"categoria IN (231,232,233,242,243,244)",
+    where:"codigo IN (231,232,233,242,243,244)",
     outStatistics:JSON.stringify([{statisticType:"sum",onStatisticField:"area_ha",outStatisticFieldName:"area_ha_total"}]),
-    groupByFieldsForStatistics:"cod_dane_mpio,nom_mpio,cod_dane_dpto,nom_dpto,categoria",
+    groupByFieldsForStatistics:"cod_dane_mpio,nom_mpio,cod_dane_dpto,nom_dpto,codigo",
     returnGeometry:"false",
     resultRecordCount:"20000",
     f:"json"
@@ -572,7 +572,7 @@ async function loadIDEAMPastureStats() {
     const a=feature.attributes||{};
     const muni=normalizeDivipola(a.cod_dane_mpio);
     const dept=normalizeDivipola(a.cod_dane_dpto);
-    const category=Number(a.categoria);
+    const category=Number(a.codigo);
     const value=number(a.area_ha_total??a.sum_area_ha??a.area_ha);
     if(value===null) return;
     const field=[231,232,233].includes(category)?"pastureHa":"pastureMosaicHa";
