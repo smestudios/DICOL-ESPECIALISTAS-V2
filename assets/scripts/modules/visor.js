@@ -951,9 +951,16 @@ async function loadMunicipalityStatsForCurrentDepartment(departmentCode) {
   }
 }
 function refreshMapTheme() {
-  if(!territoryLayer||!currentTerritoryFeatures.length) return;
+  if(!territoryLayer) return;
+  if(!currentTerritoryFeatures.length) {
+    activeMapValues.clear();
+    activeMapScale={min:0,max:0};
+    renderMapLegend();
+    return;
+  }
   const features=currentTerritoryFeatures.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
-  prepareMapColorScale(features);territoryLayer.setStyle(feature=>territoryStyle(feature));
+  prepareMapColorScale(features);
+  territoryLayer.setStyle(feature=>territoryStyle(feature));
   if(($("#mapDetailLevel")?.value||"auto")==="auto") renderMapLegend();
 }
 function renderSpecialistOptions(){const select=$("#filterSpecialist");if(!select)return;const current=select.value;const people=(appData.specialists||[]).slice().sort((a,b)=>clean(a.nombre).localeCompare(clean(b.nombre),"es"));select.innerHTML='<option value="">Todos los especialistas</option>'+people.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.nombre)+'</option>').join("");if(people.some(p=>p.id===current))select.value=current;}
