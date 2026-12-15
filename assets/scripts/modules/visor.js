@@ -833,7 +833,7 @@ function renderTerritoryAnalytics() {
     $("#statPastureArea").textContent="—";
     $("#statPastureMosaic").textContent="—";
     $("#statPastureBreakdown").textContent="Pastos limpios · arbolados · enmalezados";
-    $("#statDataStatus").textContent="Esperando la cartografía territorial para calcular estadísticas.";
+    $("#statDataStatus").textContent=($("#mapDetailLevel")?.value||"auto")!=="auto"?"La vista rural no tiene indicadores propios. Las cifras municipales no se distribuyen entre veredas o corregimientos.":"Esperando la cartografía territorial para calcular estadísticas.";
     $("#statCropList").innerHTML='<p class="territory-empty">Selecciona un departamento o municipio para consultar sus estadísticas. Pasa el mouse sobre cualquier polígono para ver su resumen.</p>';
     $("#statAnimalSpecies").innerHTML='La base pecuaria municipal de UPRA requiere una conexión independiente; no se muestran cantidades estimadas.';
     renderTerritoryCharts(null);
@@ -911,9 +911,8 @@ async function loadMunicipalityStatsForCurrentDepartment(departmentCode) {
 function refreshMapTheme() {
   if(!territoryLayer||!currentTerritoryFeatures.length) return;
   const features=currentTerritoryFeatures.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
-  prepareMapColorScale(features);
-  territoryLayer.setStyle(feature=>territoryStyle(feature));
-  renderMapLegend();
+  prepareMapColorScale(features);territoryLayer.setStyle(feature=>territoryStyle(feature));
+  if(($("#mapDetailLevel")?.value||"auto")==="auto") renderMapLegend();
 }
 function renderSpecialistOptions(){const select=$("#filterSpecialist");if(!select)return;const current=select.value;const people=(appData.specialists||[]).slice().sort((a,b)=>clean(a.nombre).localeCompare(clean(b.nombre),"es"));select.innerHTML='<option value="">Todos los especialistas</option>'+people.map(p=>'<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.nombre)+'</option>').join("");if(people.some(p=>p.id===current))select.value=current;}
 function populateCropFilters(){
@@ -1102,40 +1101,27 @@ async function callApi(action,data={}) {
   return payload.data;
 }
 async function loadApiData() {
+  const emptyData={partners:[],specialists:[],partnerLocations:[],salesDetails:[],territorialActivities:[],territorialPending:[]};
   if(!API_URL) {
-    apiReady=false;
-    setStatus("Modo inicial · Google Sheets pendiente","La cartografía UPRA está activa; conecta el Sheets para consultar las cifras comerciales.","pending");
+    apiReady=false;appData=emptyData;
+    setStatus("Modo lectura · Google Sheets pendiente","La cartografía pública está activa; los datos comerciales no se simulan ni se sustituyen por ubicaciones antiguas.","pending");
     document.querySelectorAll(".api-only input,.api-only select,.api-only textarea,.api-only button").forEach(el=>el.disabled=true);
-    updateSummary();
-    return;
+    renderPartnerOptions();renderSpecialistOptions();updateSummary();updateTerritoryAnalytics();
+    if(map) await drawPartnerMarkers();drawCommercialMarkers();return;
   }
   try {
     const data=await callApi("getData");
-    appData={
-      ...appData,
-      partners:data.partners||[],
-      specialists:data.specialists||[],
-      partnerLocations:data.partnerLocations||[],
-      salesDetails:data.salesDetails||[],
-      territorialActivities:data.territorialActivities||[],
-      territorialPending:data.territorialPending||[]
-    };
+    appData={...emptyData,partners:data.partners||[],specialists:data.specialists||[],partnerLocations:data.partnerLocations||[],salesDetails:data.salesDetails||[],territorialActivities:data.territorialActivities||[],territorialPending:data.territorialPending||[]};
     apiReady=true;
-    const loadedMapPoints=appData.partnerLocations.filter(r=>bool(r.visible_en_mapa)).map(r=>({
-      id:r.id,partnerId:r.aliado_id,ally:r.aliado||r.nombre_punto,name:r.nombre_punto,
-      dept:r.departamento,muni:r.municipio,divipola:r.codigo_divipola,
-      x:number(r.longitud_X),y:number(r.latitud_Y),status:r.estado_ubicacion
-    })).filter(p=>p.x!==null&&p.y!==null);
-    mapPoints=loadedMapPoints.length?loadedMapPoints:INITIAL_POINTS.filter(p=>p.status==="CONFIRMADA");
     document.querySelectorAll(".api-only input,.api-only select,.api-only textarea,.api-only button").forEach(el=>el.disabled=false);
     setStatus("Conectado al Google Sheets del VISOR","Datos territoriales cargados desde Apps Script · API "+API_VERSION,"ready");
   } catch(error) {
-    apiReady=false;
+    apiReady=false;appData=emptyData;
+    document.querySelectorAll(".api-only input,.api-only select,.api-only textarea,.api-only button").forEach(el=>el.disabled=true);
     setStatus("No se pudo conectar al nuevo Sheets",error.message,"error");
   }
-  renderPartnerOptions();renderSpecialistOptions();populateCropFilters();drawCommercialMarkers();
-  updateSummary();
-  updateTerritoryAnalytics();
+  renderPartnerOptions();renderSpecialistOptions();populateCropFilters();
+  if(map) await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();
 }
 function renderPartnerOptions() {
   const partners=appData.partners||[];
@@ -1183,7 +1169,7 @@ function wireForm(id,action,fields=[]) {
       $("#dataManagerDialog").close();
       setStatus("Registro guardado","La información se actualizó correctamente en el Google Sheets del VISOR.","ready");
     } catch(error){setStatus("No se pudo guardar",error.message,"error");}
-    finally{button.disabled=false;button.textContent=original;}
+    finally{button.disabled=!apiReady;button.textContent=original;}
   });
 }
 function wireDataManager() {
@@ -1214,11 +1200,9 @@ function wireFilters() {
     $("#filterDepartment").value="";
     fillMunicipalitySelect($("#filterMunicipality"),"",true);
     $("#filterPartner").value="";$("#filterSpecialist").value="";
-    $("#filterYear").value="";
-    $("#filterQuarter").value="";
-    $("#filterType").value="all";
-    $("#filterCrop").value="";
-    $("#mapMetric").value="coverage";activeMapMetric="coverage";
+    $("#filterYear").value="";$("#filterQuarter").value="";$("#filterType").value="all";$("#filterCrop").value="";
+    $("#mapDetailLevel").value="auto";$("#mapMetric").value="coverage";$("#mapCrop").value="";$("#mapCrop").hidden=true;
+    $("#toggleSalesLayer").checked=false;$("#toggleDemosLayer").checked=false;activeMapMetric="coverage";
     refreshTerritory();
   });
 }
