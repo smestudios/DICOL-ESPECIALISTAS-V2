@@ -374,39 +374,25 @@ function territoryNameForFilters() {
   return "Colombia";
 }
 function updateSummary() {
-  const f=currentFilters();
-  const name=territoryNameForFilters();
-  $("#territoryName").textContent=name;
-  $("#territoryHint").textContent=f.muni
-    ?"Vista delimitada del municipio seleccionado."
-    :f.dept?"Municipios del departamento seleccionado. Los polígonos verdes tienen registros del filtro activo."
-    :"Selecciona un departamento para explorar sus municipios. Los polígonos verdes indican cobertura del filtro activo.";
-  $("#territoryScope").textContent=f.muni
-    ?"1 municipio":f.dept
-    ?municipalities.filter(m=>m.dept===f.dept).length+" municipios"
-    :departments.length+" departamentos";
-  $("#territoryScopeDetail").textContent=f.muni
-    ?"El color verde indica cobertura en el municipio seleccionado."
-    :f.dept?"El mapa muestra los municipios del departamento y resalta los que tienen registros."
-    :"El mapa muestra departamentos y resalta los que tienen registros que coinciden con los filtros.";
-  const allies=filteredLocationPoints().length;
-  const sales=filteredSales().length;
-  const activities=filteredActivities().length;
-  $("#kpiAllies").textContent=String(allies);
-  $("#kpiSalesPending").textContent=apiReady?String(sales):"—";
-  $("#kpiActivitiesPending").textContent=apiReady?String(activities):"—";
-  $("#kpiMapPoints").textContent=apiReady?String(allies+sales+activities):String(allies);
-  $("#mapLevelTag").textContent=f.muni
-    ?"Vista municipal · 1 polígono"
-    :f.dept?"Vista municipal · "+$("#territoryScope").textContent
-    :"Vista nacional · "+departments.length+" departamentos";
-  if(apiReady) {
+  const f=currentFilters(),mode=$("#mapDetailLevel")?.value||"auto";
+  $("#territoryName").textContent=territoryNameForFilters();
+  $("#territoryScope").textContent=f.muni?"1 municipio":f.dept?municipalities.filter(m=>m.dept===f.dept).length+" municipios":departments.length+" departamentos";
+  $("#territoryScopeDetail").textContent=f.muni?"Las cifras disponibles corresponden al municipio seleccionado.":f.dept?"El mapa muestra los municipios del departamento seleccionado.":"El mapa muestra los departamentos de Colombia.";
+  if(mode==="auto"){
+    $("#territoryHint").textContent=f.muni?"Vista delimitada del municipio seleccionado.":f.dept?"Municipios del departamento seleccionado. Los polígonos resaltan los registros del filtro activo.":"Selecciona un departamento para explorar sus municipios. Los polígonos resaltan los registros del filtro activo.";
+    $("#mapLevelTag").textContent=f.muni?"Vista municipal · 1 polígono":f.dept?"Vista municipal · "+$("#territoryScope").textContent:"Vista nacional · "+departments.length+" departamentos";
+  }else{
+    $("#territoryHint").textContent=!f.muni?"Selecciona un municipio para consultar el detalle rural.":mode==="vereda"&&f.dept==="76"?"Consultando veredas disponibles para el municipio seleccionado.":mode==="corregimiento"&&f.muni==="76001"?"Consultando corregimientos de Santiago de Cali.":"No hay una capa rural disponible para esta selección; se conserva la cartografía administrativa.";
+    $("#mapLevelTag").textContent="Detalle rural · "+(mode==="vereda"?"veredas":"corregimientos");
+  }
+  const allies=filteredLocationPoints().length,sales=filteredSales().length,activities=filteredActivities().length;
+  $("#kpiAllies").textContent=apiReady?String(allies):"—";$("#kpiSalesPending").textContent=apiReady?String(sales):"—";
+  $("#kpiActivitiesPending").textContent=apiReady?String(activities):"—";$("#kpiMapPoints").textContent=apiReady?String(allies+sales+activities):"—";
+  if(apiReady){
     const pendingSales=(appData.salesDetails||[]).filter(r=>!clean(r.departamento)||!clean(r.municipio)||!clean(r.codigo_divipola)).length;
     const pendingActivities=(appData.territorialActivities||[]).filter(r=>!clean(r.departamento)||!clean(r.municipio)||!clean(r.codigo_divipola)||!clean(r.fecha)).length;
-    $("#pendingDetail").textContent="Pendientes de ubicación: "+pendingSales+" ventas y "+pendingActivities+" actividades. No se colorean territorios sin departamento y municipio verificados.";
-  } else {
-    $("#pendingDetail").textContent="Los puntos de aliados confirmados pueden consultarse desde el mapa. Para resaltar ventas, demostraciones y DJI Academy, conecta el Google Sheets del VISOR.";
-  }
+    $("#pendingDetail").textContent="Pendientes de ubicación: "+pendingSales+" ventas y "+pendingActivities+" actividades. No se asignan registros sin código territorial verificado.";
+  }else $("#pendingDetail").textContent="Google Sheets no está conectado. No se muestran ubicaciones comerciales de respaldo ni cifras DICOL simuladas.";
 }
 
 function pointInRing(point,ring) {
@@ -940,13 +926,23 @@ function drawCommercialMarkers(){
  if($("#toggleSalesLayer")?.checked)getChartSalesRows().forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#fff1f2",weight:1.5,fillColor:"#e11d48",fillOpacity:.9}).bindPopup("<strong>Venta DICOL</strong><br>"+escapeHtml(row.modelo||"Modelo sin dato")+" · "+escapeHtml(row.cantidad||1)+" unidad(es)<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha_venta||"")).addTo(salesMarkerLayer);});
  if($("#toggleDemosLayer")?.checked)getChartActivityRows().filter(isDemoActivity).forEach(row=>{const lat=number(row.latitud),lon=number(row.longitud);if(lat===null||lon===null)return;L.circleMarker([lat,lon],{radius:6,color:"#ecfeff",weight:1.5,fillColor:"#0891b2",fillOpacity:.9}).bindPopup("<strong>Demostración DICOL</strong><br>"+escapeHtml(row.tipo_actividad||"Actividad")+"<br>"+escapeHtml(row.municipio||"")+" · "+escapeHtml(row.fecha||"")).addTo(demoMarkerLayer);});
 }
-function renderOpportunityRanking(){const target=$("#opportunityRanking");if(!target)return;const records=visibleTerritoryRecords();if(!records.length){target.innerHTML='<p class="territory-empty">No hay territorios visibles para calcular oportunidades.</p>';return;}const locations=filteredLocationRows(),sales=getChartSalesRows(),activities=getChartActivityRows(),maxOf=k=>Math.max(1,...records.map(r=>Number(r[k])||0)),maxCult=maxOf("cultivatedHa"),maxFront=maxOf("frontierHa"),maxPast=maxOf("pastureHa");const ranked=records.map(r=>{const hasAlly=locations.some(row=>{const x=territoryInfo(row);return (activeTerritoryLevel==="department"?x.deptCode:x.muniCode)===r.code;});const a=activities.filter(row=>{const x=territoryInfo(row);return (activeTerritoryLevel==="department"?x.deptCode:x.muniCode)===r.code;}).length;const s=sales.filter(row=>{const x=territoryInfo(row);return (activeTerritoryLevel==="department"?x.deptCode:x.muniCode)===r.code;}).length;const score=(Number(r.cultivatedHa||0)/maxCult*40)+(Number(r.frontierHa||0)/maxFront*30)+(Number(r.pastureHa||0)/maxPast*15)+(!hasAlly?15:Math.max(0,15-(a+s)*1.5));return {...r,score,hasAlly,a,s};}).sort((a,b)=>b.score-a.score).slice(0,10);target.innerHTML=ranked.map((r,i)=>'<div class="opportunity-row"><div class="opportunity-rank">'+(i+1)+'</div><div class="opportunity-main"><strong>'+escapeHtml(r.name)+'</strong><small>'+(r.hasAlly?'Con aliado ubicado':'Sin aliado georreferenciado')+' · '+r.a+' actividades · '+r.s+' ventas</small><div class="dicol-chart-track"><i style="width:'+Math.max(0,Math.min(100,r.score))+'%"></i></div></div><b>'+formatTerritoryNumber(r.score,1)+'/100</b></div>').join("");}
-function renderTimeline(){
- const target=$("#timelineChart");if(!target)return;const from=$("#timelineFrom")?.value||"",to=$("#timelineTo")?.value||"",groups=new Map();
- const add=(date,key,value)=>{const month=clean(date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(month)||from&&month<from.slice(0,7)||to&&month>to.slice(0,7))return;if(!groups.has(month))groups.set(month,{month,sales:0,demos:0});groups.get(month)[key]+=value;};
- getChartSalesRows().forEach(r=>add(r.fecha_venta,"sales",number(r.cantidad)||0));getChartActivityRows().filter(isDemoActivity).forEach(r=>add(r.fecha,"demos",1));
- const rows=[...groups.values()].sort((a,b)=>a.month.localeCompare(b.month));if(!rows.length){target.innerHTML='<p class="territory-empty">No hay ventas o demostraciones con fecha para los filtros actuales.</p>';return;}
- const max=Math.max(1,...rows.flatMap(r=>[r.sales,r.demos]));target.innerHTML=rows.map(r=>'<div class="timeline-row"><span>'+escapeHtml(r.month)+'</span><div class="timeline-bars"><i class="timeline-sales-bar" style="width:'+Math.max(1,r.sales/max*100)+'%"></i><i class="timeline-demos-bar" style="width:'+Math.max(1,r.demos/max*100)+'%"></i></div><b>'+formatTerritoryNumber(r.sales)+' / '+formatTerritoryNumber(r.demos)+'</b></div>').join("");
+function renderOpportunityRanking(){
+  const target=$("#opportunityRanking");if(!target)return;
+  if(!apiReady){target.innerHTML='<p class="territory-empty">Conecta Google Sheets para calcular la brecha de cobertura DICOL. No se usa una cartera de aliados de respaldo.</p>';return;}
+  const records=visibleTerritoryRecords();if(!records.length){target.innerHTML='<p class="territory-empty">No hay territorios visibles para calcular oportunidades.</p>';return;}
+  const available={cultivated:records.some(r=>r.cultivatedHa!==null&&r.cultivatedHa!==undefined),frontier:records.some(r=>r.frontierHa!==null&&r.frontierHa!==undefined),pasture:records.some(r=>r.pastureHa!==null&&r.pastureHa!==undefined)};
+  if(!available.cultivated&&!available.frontier&&!available.pasture){target.innerHTML='<p class="territory-empty">No hay indicadores agropecuarios disponibles para calcular un índice. Revisa EVA, UPRA e IDEAM.</p>';return;}
+  const locations=filteredLocationRows(),specs=[{key:"cultivatedHa",weight:40,available:available.cultivated,label:"EVA"},{key:"frontierHa",weight:30,available:available.frontier,label:"frontera UPRA"},{key:"pastureHa",weight:15,available:available.pasture,label:"pastos IDEAM"}];
+  const maxima={};specs.forEach(spec=>{maxima[spec.key]=Math.max(0,...records.map(r=>Number(r[spec.key])||0));});
+  const weightTotal=specs.filter(spec=>spec.available).reduce((sum,spec)=>sum+spec.weight,0)+15;
+  const ranked=records.map(record=>{
+    const hasAlly=locations.some(row=>{const info=territoryInfo(row);return(activeTerritoryLevel==="department"?info.deptCode:info.muniCode)===record.code;});
+    let weighted=hasAlly?0:15;
+    specs.forEach(spec=>{const value=record[spec.key];if(!spec.available||value===null||value===undefined||!Number.isFinite(Number(value)))return;const max=maxima[spec.key];weighted+=(max>0?Math.max(0,Math.min(1,Number(value)/max)):0)*spec.weight;});
+    return {...record,score:weightTotal?weighted/weightTotal*100:0,hasAlly};
+  }).sort((a,b)=>b.score-a.score).slice(0,10);
+  const sources=specs.filter(spec=>spec.available).map(spec=>spec.label);
+  target.innerHTML=ranked.map((record,index)=>'<div class="opportunity-row"><div class="opportunity-rank">'+(index+1)+'</div><div class="opportunity-main"><strong>'+escapeHtml(record.name)+'</strong><small>'+(record.hasAlly?'Con aliado georreferenciado':'Sin aliado georreferenciado')+'</small><div class="dicol-chart-track"><i style="width:'+Math.max(0,Math.min(100,record.score))+'%"></i></div></div><b>'+formatTerritoryNumber(record.score,1)+'/100</b></div>').join("")+'<p class="territory-empty">Fuentes disponibles: '+escapeHtml(sources.join(" · "))+' · brecha de cobertura DICOL. Los pesos se normalizan solo entre fuentes disponibles.</p>';
 }
 function wireTimeline(){["#timelineFrom","#timelineTo"].forEach(id=>$(id)?.addEventListener("change",renderTimeline));$("#timelineAll")?.addEventListener("click",()=>{$("#timelineFrom").value="";$("#timelineTo").value="";renderTimeline();});}
 function updateTerritoryAnalytics() {
@@ -987,64 +983,38 @@ async function drawPartnerMarkers() {
     marker.addTo(partnerMarkerLayer);
   });
 }
-async function drawTerritory() {
-  if(!map||!territoryLayer) return;
-  if($("#mapDetailLevel") && $("#mapDetailLevel").value==="auto") {
-    if(ruralTerritoryLayer && map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
-    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
-  }
-  if($("#mapDetailLevel") && $("#mapDetailLevel").value!=="auto") { await drawRuralTerritoryLayer(); return; }
-  const request=++territoryRequest;
-  try {
-    const {features,level}=await queryTerritory();
-    if(request!==territoryRequest) return;
-    activeTerritoryLevel=level;
-    activeCoverageCodes=getCoverageCodes();
-    territoryLayer.clearLayers();
-    currentTerritoryFeatures=features;
-    if(!features.length) {
-      $("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección.";
-      await drawPartnerMarkers();
-      updateSummary();
-      return;
-    }
+async function drawTerritory(){
+  if(!map||!territoryLayer)return;
+  const request=++territoryRequest,mode=$("#mapDetailLevel")?.value||"auto";
+  if(ruralTerritoryLayer){ruralTerritoryLayer.clearLayers();if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);}
+  if(hoverTerritoryTooltip)map.removeLayer(hoverTerritoryTooltip);hoverTerritoryTooltip=null;
+  try{
+    const {features,level}=await queryTerritory();if(request!==territoryRequest)return;
+    activeTerritoryLevel=level;activeCoverageCodes=getCoverageCodes();territoryLayer.clearLayers();currentTerritoryFeatures=features;
+    if(!features.length){if(map.hasLayer(territoryLayer))territoryLayer.remove();$("#territoryHint").textContent="UPRA no devolvió polígonos para esta selección.";await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();return;}
     const geoFeatures=features.map(feature=>L.esri.Util.arcgisToGeoJSON(feature));
-    territoryLayer.addData({type:"FeatureCollection",features:geoFeatures});
-    prepareMapColorScale(geoFeatures);
-    territoryLayer.setStyle(feature=>territoryStyle(feature));
-    renderMapLegend();
-    territoryLayer.eachLayer(layer=>{
-      layer.on('click',()=>applyPolygonSelection(layer.feature,level));
-      bindTerritoryHover(layer,level);
-    });
-    if(hoverTerritoryTooltip&&map) map.removeLayer(hoverTerritoryTooltip);
-    hoverTerritoryTooltip=null;
-    if(level==="municipality"&&currentFilters().dept) {
-      loadMunicipalityStatsForCurrentDepartment(currentFilters().dept);
+    territoryLayer.addData({type:"FeatureCollection",features:geoFeatures});prepareMapColorScale(geoFeatures);territoryLayer.setStyle(feature=>territoryStyle(feature));renderMapLegend();
+    territoryLayer.eachLayer(layer=>{layer.on("click",()=>applyPolygonSelection(layer.feature,level));bindTerritoryHover(layer,level);});
+    if(level==="municipality"&&currentFilters().dept)loadMunicipalityStatsForCurrentDepartment(currentFilters().dept);
+    await drawPartnerMarkers();drawCommercialMarkers();populateCropFilters();updateSummary();updateTerritoryAnalytics();
+    if(request!==territoryRequest)return;
+    if(mode==="auto"){
+      if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);
+      const bounds=territoryLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.06),{maxZoom:currentFilters().muni?10:currentFilters().dept?8:5});
+      drawTerritoryLabels();
+    }else{
+      if(map.hasLayer(territoryLayer))map.removeLayer(territoryLayer);
+      await drawRuralTerritoryLayer(request,mode);
     }
-    const bounds=territoryLayer.getBounds();
-    if(bounds.isValid()) {
-      const maxZoom=currentFilters().muni?10:currentFilters().dept?8:5;
-      map.fitBounds(bounds.pad(0.06),{maxZoom});
-    }
-    await drawPartnerMarkers();
-    drawCommercialMarkers();populateCropFilters();
-    drawTerritoryLabels();
-    updateSummary();
-    updateTerritoryAnalytics();
-  } catch(error) {
-    if(request!==territoryRequest) return;
-    $("#territoryHint").textContent="No se pudo cargar la cartografía de UPRA: "+error.message;
-    await drawPartnerMarkers();
-    updateSummary();
+  }catch(error){
+    if(request!==territoryRequest)return;
+    territoryLayer.clearLayers();currentTerritoryFeatures=[];if(map.hasLayer(territoryLayer))territoryLayer.remove();
+    if(ruralTerritoryLayer&&map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);
+    $("#territoryHint").textContent="No se pudo cargar la cartografía administrativa de UPRA: "+error.message;
+    await drawPartnerMarkers();drawCommercialMarkers();updateSummary();updateTerritoryAnalytics();
   }
 }
-
-function refreshTerritory() {
-  updateSummary();
-  updateTerritoryAnalytics();
-  drawTerritory();
-}
+function refreshTerritory(){updateSummary();drawTerritory();}
 function initMap() {
   map=L.map("visorMap",{scrollWheelZoom:true,zoomControl:true,attributionControl:true}).setView([4.5,-74.2],5);
   map.attributionControl.setPrefix("");
@@ -1068,84 +1038,51 @@ function initMap() {
   cropSelect?.addEventListener("change",refreshMapTheme);
   $("#toggleSalesLayer")?.addEventListener("change",drawCommercialMarkers);
   $("#toggleDemosLayer")?.addEventListener("change",drawCommercialMarkers);
-  $("#mapDetailLevel")?.addEventListener("change",drawRuralTerritoryLayer);
+  $("#mapDetailLevel")?.addEventListener("change",refreshTerritory);
   drawTerritory();
 }
 
-async function drawRuralTerritoryLayer() {
-  if(!map||!ruralTerritoryLayer) return;
-  ruralTerritoryLayer.clearLayers();
-  const mode=$("#mapDetailLevel")?.value||"auto";
-  if(mode==="auto") {
-    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
-    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
-    activeRuralSource=null;
-    $("#mapLevelTag").textContent=currentFilters().dept?"Vista municipal":"Vista nacional";
-    drawTerritoryLabels();
-    renderMapLegend();
-    return;
-  }
-  const f=currentFilters();
-  if(!f.muni) {
-    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
-    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
-    $("#territoryHint").textContent="Selecciona primero un municipio para consultar su detalle rural.";
-    return;
-  }
-  let endpoint,where,label,sourceUrl;
-  if(mode==="vereda" && f.dept==="76") {
+async function drawRuralTerritoryLayer(request=territoryRequest,mode=$("#mapDetailLevel")?.value||"auto"){
+  if(!map||!ruralTerritoryLayer||request!==territoryRequest)return;
+  ruralTerritoryLayer.clearLayers();activeRuralSource=null;const f=currentFilters();
+  const fallback=()=>{if(map.hasLayer(ruralTerritoryLayer))map.removeLayer(ruralTerritoryLayer);if(!map.hasLayer(territoryLayer))territoryLayer.addTo(map);renderMapLegend();};
+  if(mode==="auto"){fallback();return;}
+  if(!f.muni){fallback();$("#territoryHint").textContent="Selecciona primero un municipio para consultar el detalle rural.";$ ("#mapLevelTag").textContent="Detalle rural · selecciona municipio";$("#mapLegendContent").innerHTML="<strong>Selecciona un municipio</strong><div class='map-legend-range'><span>El detalle rural requiere una selección municipal.</span></div>";return;}
+  let endpoint,where,label,sourceUrl,outFields;
+  if(mode==="vereda"&&f.dept==="76"){
     endpoint="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4/query";
-    where=`DPTOMPIO='${f.muni}' AND FUENTE IS NOT NULL AND FUENTE NOT LIKE '%DANE%' AND (FUENTE LIKE '%POT%' OR FUENTE LIKE '%PBOT%' OR FUENTE LIKE '%EOT%' OR FUENTE LIKE '%ACUERDO%' OR FUENTE LIKE '%ALCALD%')`;
-    label="Veredas · cartografía local del Valle del Cauca (fuente DANE excluida)";
-    sourceUrl="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4";
-  } else if(mode==="corregimiento" && f.muni==="76001") {
-    endpoint="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Sig3_Angelica_WFL1/FeatureServer/6/query";
-    where="1=1";
-    label="Corregimientos · cartografía SIG3 de Santiago de Cali";
-    sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Sig3_Angelica_WFL1/FeatureServer/6";
-  } else {
-    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
-    if(!map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
-    $("#territoryHint").textContent=mode==="vereda"
-      ?"La capa veredal local conectada cubre municipios del Valle del Cauca con fuente distinta de DANE. Se irán incorporando otros municipios al validar sus POT/EOT."
-      :"La capa de corregimientos conectada corresponde a Santiago de Cali. Se añadirán otros municipios al validar sus acuerdos y cartografía local.";
-    $("#mapLevelTag").textContent="Detalle rural · sin capa validada";
-    $("#mapLegendContent").innerHTML="<strong>Sin cartografía disponible para esta selección</strong><div class='map-legend-range'><span>No se dibujan límites aproximados</span></div>";
-    return;
+    where="DPTOMPIO='"+f.muni+"' AND FUENTE IS NOT NULL AND FUENTE NOT LIKE '%DANE%' AND (FUENTE LIKE '%POT%' OR FUENTE LIKE '%PBOT%' OR FUENTE LIKE '%EOT%' OR FUENTE LIKE '%ACUERDO%' OR FUENTE LIKE '%ALCALD%')";
+    label="Veredas · cartografía local del Valle del Cauca";sourceUrl="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4";
+    outFields="DPTOMPIO,CODIGO_VER,NOM_DEP,NOMB_MPIO,NOMBRE_VER,VIGENCIA,FUENTE,DESCRIPCIO,AREA_HA";
+  }else if(mode==="corregimiento"&&f.muni==="76001"){
+    endpoint="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5/query";where="1=1";
+    label="Corregimientos · cartografía SIG3 de Santiago de Cali";sourceUrl="https://services7.arcgis.com/fHfQ8qeNWagUQB9e/ArcGIS/rest/services/Mapa_sig_3_WFL1/FeatureServer/5";outFields="gid,id_correg,corregimie";
+  }else{
+    fallback();$("#territoryHint").textContent=mode==="vereda"?"No hay una capa veredal local validada para este municipio. La cobertura rural disponible corresponde a municipios del Valle del Cauca.":"La capa conectada de corregimientos corresponde únicamente a Santiago de Cali. No se dibujan límites aproximados para otros municipios.";
+    $("#mapLevelTag").textContent="Detalle rural · sin capa disponible";$("#mapLegendContent").innerHTML="<strong>Sin cartografía rural para esta selección</strong><div class='map-legend-range'><span>Se conserva el límite administrativo UPRA.</span></div>";return;
   }
-  const params=new URLSearchParams({where,outFields:"*",returnGeometry:"true",outSR:"4326",returnExceededLimitFeatures:"true",f:"json"});
-  try {
-    const data=await fetchJson(endpoint+"?"+params.toString());
-    const features=(data.features||[]).filter(feature=>{
-      const a=feature.attributes||{};
-      return mode!=="vereda" || (!/DANE/i.test(clean(a.FUENTE)) && /(POT|PBOT|EOT|ACUERDO|ALCALD)/i.test(clean(a.FUENTE)));
+  const params=new URLSearchParams({where,outFields,returnGeometry:"true",outSR:"4326",returnExceededLimitFeatures:"true",f:"json"});
+  try{
+    const data=await fetchJson(endpoint+"?"+params.toString());if(request!==territoryRequest)return;
+    const features=(data.features||[]).filter(feature=>{const a=feature.attributes||{};return mode!=="vereda"||(!/DANE/i.test(clean(a.FUENTE))&&/(POT|PBOT|EOT|ACUERDO|ALCALD)/i.test(clean(a.FUENTE)));});
+    if(!features.length)throw new Error("La capa no devolvió polígonos para el municipio seleccionado.");
+    activeRuralSource={label,url:sourceUrl,mode};const palette=["#e6a23c","#5aa9e6","#b28bd7","#e879a9","#69b78a","#d18d55","#7f9de0","#b6a34b"];
+    features.forEach((feature,index)=>{
+      const geo=L.esri.Util.arcgisToGeoJSON(feature),a=feature.attributes||{},name=a.NOMBRE_VER||a.corregimie||"Unidad rural";
+      const source=a.FUENTE||"Fuente no informada en atributos",year=a.VIGENCIA||"No informada",municipality=a.NOMB_MPIO||"Santiago de Cali";
+      L.geoJSON(geo,{style:{color:"#dce8df",weight:1.1,fillColor:palette[index%palette.length],fillOpacity:.58}})
+        .bindTooltip(name,{permanent:true,direction:"center",className:"territory-label"})
+        .bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(municipality)+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year)).addTo(ruralTerritoryLayer);
     });
-    if(!features.length) throw new Error("No se encontraron polígonos con la fuente territorial permitida para este municipio.");
-    activeRuralSource={label,url:sourceUrl,mode};
-    const palette=["#e6a23c","#5aa9e6","#b28bd7","#e879a9","#69b78a","#d18d55","#7f9de0","#b6a34b"];
-    const layers=features.map((feature,index)=>{
-      const geo=L.esri.Util.arcgisToGeoJSON(feature);
-      const attrs=feature.attributes||{};
-      const name=attrs.NOMBRE_VER||attrs.nombre_ver||attrs.corregimie||attrs.CORREGIMIE||"Unidad rural";
-      const source=attrs.FUENTE||label;
-      const year=attrs.VIGENCIA||"No informada";
-      return L.geoJSON(geo,{style:{color:"#dce8df",weight:1.1,fillColor:palette[index%palette.length],fillOpacity:.58}}).bindTooltip(name,{permanent:map.getZoom()>=10,direction:"center",className:"territory-label"}).bindPopup("<strong>"+escapeHtml(name)+"</strong><br>Municipio: "+escapeHtml(attrs.NOMB_MPIO||"Santiago de Cali")+"<br>Fuente: "+escapeHtml(source)+"<br>Vigencia: "+escapeHtml(year));
-    });
-    layers.forEach(layer=>layer.addTo(ruralTerritoryLayer));
-    if(map.hasLayer(territoryLayer)) map.removeLayer(territoryLayer);
-    ruralTerritoryLayer.addTo(map);
-    const bounds=ruralTerritoryLayer.getBounds();
-    if(bounds.isValid()) map.fitBounds(bounds.pad(.05),{maxZoom:11});
+    if(request!==territoryRequest)return;if(map.hasLayer(territoryLayer))map.removeLayer(territoryLayer);ruralTerritoryLayer.addTo(map);
+    const bounds=ruralTerritoryLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.05),{maxZoom:11});
     $("#mapLevelTag").textContent="Vista rural · "+features.length+" polígonos";
-    $("#territoryHint").textContent="Detalle rural consultado desde cartografía territorial local. Los indicadores municipales no se reparten entre estas unidades.";
-    $("#statDataStatus").textContent="La geometría corresponde a la unidad rural; las estadísticas disponibles en el panel siguen siendo municipales y no se desagregan artificialmente.";
-    $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div>";
-  } catch(error) {
-    if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
-    if(map.hasLayer(territoryLayer)) territoryLayer.addTo(map);
-    $("#mapLevelTag").textContent="Detalle rural · error de consulta";
+    $("#territoryHint").textContent="Detalle rural consultado desde cartografía local. Los indicadores del panel siguen siendo municipales; no se distribuyen entre veredas o corregimientos.";
+    $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div><div class='map-legend-range'><a href='"+escapeHtml(sourceUrl)+"' target='_blank' rel='noopener'>Consultar servicio de origen</a></div>";
+  }catch(error){
+    if(request!==territoryRequest)return;fallback();$("#mapLevelTag").textContent="Detalle rural · consulta no disponible";
     $("#mapLegendContent").innerHTML="<strong>No fue posible cargar la capa rural</strong><div class='map-legend-range'><span>"+escapeHtml(error.message)+"</span></div>";
-    $("#territoryHint").textContent=error.message;
+    $("#territoryHint").textContent=error.message+" Se conserva la vista administrativa para evitar mostrar geometrías anteriores.";
   }
 }
 
