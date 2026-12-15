@@ -1126,7 +1126,7 @@ async function drawRuralTerritoryLayer() {
     const data=await fetchJson(endpoint+"?"+params.toString());
     const features=(data.features||[]).filter(feature=>{
       const a=feature.attributes||{};
-      return mode!=="vereda" || !/DANE/i.test(clean(a.FUENTE));
+      return mode!=="vereda" || (!/DANE/i.test(clean(a.FUENTE)) && /(POT|PBOT|EOT|ACUERDO|ALCALD)/i.test(clean(a.FUENTE)));
     });
     if(!features.length) throw new Error("No se encontraron polígonos con la fuente territorial permitida para este municipio.");
     activeRuralSource={label,url:sourceUrl,mode};
@@ -1146,6 +1146,7 @@ async function drawRuralTerritoryLayer() {
     if(bounds.isValid()) map.fitBounds(bounds.pad(.05),{maxZoom:11});
     $("#mapLevelTag").textContent="Vista rural · "+features.length+" polígonos";
     $("#territoryHint").textContent="Detalle rural consultado desde cartografía territorial local. Los indicadores municipales no se reparten entre estas unidades.";
+    $("#statDataStatus").textContent="La geometría corresponde a la unidad rural; las estadísticas disponibles en el panel siguen siendo municipales y no se desagregan artificialmente.";
     $("#mapLegendContent").innerHTML="<strong>"+escapeHtml(label)+"</strong><div class='rural-map-legend'>"+palette.slice(0,6).map(color=>"<i style='background:"+color+"'></i>").join("")+"</div><div class='map-legend-range'><span>Polígonos rurales diferenciados por color</span></div>";
   } catch(error) {
     if(map.hasLayer(ruralTerritoryLayer)) map.removeLayer(ruralTerritoryLayer);
