@@ -1103,7 +1103,7 @@ async function drawRuralTerritoryLayer() {
   let endpoint,where,label,sourceUrl;
   if(mode==="vereda" && f.dept==="76") {
     endpoint="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4/query";
-    where="DPTOMPIO='"+f.muni+"' AND FUENTE IS NOT NULL AND FUENTE NOT LIKE '%DANE%'";
+    where=`DPTOMPIO='${f.muni}' AND FUENTE IS NOT NULL AND FUENTE NOT LIKE '%DANE%' AND (FUENTE LIKE '%POT%' OR FUENTE LIKE '%PBOT%' OR FUENTE LIKE '%EOT%' OR FUENTE LIKE '%ACUERDO%' OR FUENTE LIKE '%ALCALD%')`;
     label="Veredas · cartografía local del Valle del Cauca (fuente DANE excluida)";
     sourceUrl="https://services5.arcgis.com/l23kE3b7uPnZIuaB/arcgis/rest/services/CARTOGRAFIA_BASE/FeatureServer/4";
   } else if(mode==="corregimiento" && f.muni==="76001") {
