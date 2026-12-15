@@ -983,7 +983,9 @@ function renderOpportunityRanking(){
   const records=visibleTerritoryRecords();if(!records.length){target.innerHTML='<p class="territory-empty">No hay territorios visibles para calcular oportunidades.</p>';return;}
   const available={cultivated:records.some(r=>r.cultivatedHa!==null&&r.cultivatedHa!==undefined),frontier:records.some(r=>r.frontierHa!==null&&r.frontierHa!==undefined),pasture:records.some(r=>r.pastureHa!==null&&r.pastureHa!==undefined)};
   if(!available.cultivated&&!available.frontier&&!available.pasture){target.innerHTML='<p class="territory-empty">No hay indicadores agropecuarios disponibles para calcular un índice. Revisa EVA, UPRA e IDEAM.</p>';return;}
-  const f=currentFilters(),locations=(appData.partnerLocations||[]).filter(row=>bool(row.visible_en_mapa)&&matchGeo(row,f)&&matchPartner(row,f)&&matchSpecialist(row,f)),specs=[{key:"cultivatedHa",weight:40,available:available.cultivated,label:"EVA"},{key:"frontierHa",weight:30,available:available.frontier,label:"frontera UPRA"},{key:"pastureHa",weight:15,available:available.pasture,label:"pastos IDEAM"}];
+  const georeferencedLocations=(appData.partnerLocations||[]).filter(row=>bool(row.visible_en_mapa)&&validCoordinates(row.latitud_Y,row.longitud_X));
+  if(!georeferencedLocations.length){target.innerHTML='<p class="territory-empty">No se calcula la brecha de cobertura: Google Sheets no contiene ubicaciones de aliados visibles con coordenadas válidas. Registra y valida al menos una ubicación georreferenciada.</p>';return;}
+  const f=currentFilters(),locations=georeferencedLocations.filter(row=>matchGeo(row,f)&&matchPartner(row,f)&&matchSpecialist(row,f)),specs=[{key:"cultivatedHa",weight:40,available:available.cultivated,label:"EVA"},{key:"frontierHa",weight:30,available:available.frontier,label:"frontera UPRA"},{key:"pastureHa",weight:15,available:available.pasture,label:"pastos IDEAM"}];
   const maxima={};specs.forEach(spec=>{maxima[spec.key]=Math.max(0,...records.map(r=>Number(r[spec.key])||0));});
   const weightTotal=specs.filter(spec=>spec.available).reduce((sum,spec)=>sum+spec.weight,0)+15;
   const ranked=records.map(record=>{
@@ -993,7 +995,7 @@ function renderOpportunityRanking(){
     return {...record,score:weightTotal?weighted/weightTotal*100:0,hasAlly};
   }).sort((a,b)=>b.score-a.score).slice(0,10);
   const sources=specs.filter(spec=>spec.available).map(spec=>spec.label);
-  target.innerHTML=ranked.map((record,index)=>'<div class="opportunity-row"><div class="opportunity-rank">'+(index+1)+'</div><div class="opportunity-main"><strong>'+escapeHtml(record.name)+'</strong><small>'+(record.hasAlly?'Con aliado georreferenciado':'Sin aliado georreferenciado')+'</small><div class="dicol-chart-track"><i style="width:'+Math.max(0,Math.min(100,record.score))+'%"></i></div></div><b>'+formatTerritoryNumber(record.score,1)+'/100</b></div>').join("")+'<p class="territory-empty">Fuentes disponibles: '+escapeHtml(sources.join(" · "))+' · brecha de cobertura DICOL. Los pesos se normalizan solo entre fuentes disponibles.</p>';
+  target.innerHTML=ranked.map((record,index)=>'<div class="opportunity-row"><div class="opportunity-rank">'+(index+1)+'</div><div class="opportunity-main"><strong>'+escapeHtml(record.name)+'</strong><small>'+(record.hasAlly?'Con aliado georreferenciado':'Sin aliado georreferenciado')+'</small><div class="dicol-chart-track"><i style="width:'+Math.max(0,Math.min(100,record.score))+'%"></i></div></div><b>'+formatTerritoryNumber(record.score,1)+'/100</b></div>').join("")+'<p class="territory-empty">Índice exploratorio de brecha de cobertura DICOL. No estima ventas, demanda ni potencial real de equipos. Fuentes disponibles: '+escapeHtml(sources.join(" · "))+'. Los pesos se normalizan solo entre fuentes disponibles; la cobertura se basa en aliados con coordenadas válidas.</p>';
 }
 function renderTimeline(){
   const target=$("#timelineChart");if(!target)return;
